@@ -734,16 +734,25 @@
             [33, -38, 7.0, 9.5, 11],   // 북대서양 아틀란티스
             [3, -24, 4.5, 5.5, 22],    // 중대서양 제도
             [-28, -22, 6.0, 8.5, 33],  // 남대서양 대륙
+            [48, -32, 4.6, 6.8, 131],  // 북중 대서양 대륙
+            [-10, -10, 4.6, 5.6, 142], // 적도 남대서양 대륙
+            [-45, -30, 5.0, 7.5, 153], // 극남 대서양 대륙
             // 인도양
             [-14, 72, 6.5, 8.5, 44],   // 중앙 인도양 레무리아
             [-40, 68, 5.0, 8.0, 55],   // 남인도양 대륙
+            [-26, 94, 4.8, 6.8, 175],  // 동인도양 대륙
+            [-3, 59, 3.6, 4.5, 186],   // 서인도양 제도
             // 태평양
             [26, 166, 6.0, 9.5, 66],   // 북서 태평양 대륙
             [18, -148, 6.0, 8.5, 77],  // 북동 태평양 대륙
             [-4, -172, 4.5, 7.5, 88],  // 적도 태평양 대륙
             [-18, -128, 7.0, 10.5, 99],// 중앙 동태평양 무 대륙
             [-32, -162, 6.0, 8.5, 111],// 서남 태평양 대륙
-            [-36, 178, 3.8, 5.2, 122]  // 뉴질랜드 인접 제도
+            [-36, 178, 3.8, 5.2, 122], // 뉴질랜드 인접 제도
+            [41, -156, 5.0, 8.0, 208], // 북태평양 중앙 대륙
+            [4, -120, 4.6, 6.6, 230],  // 동태평양 적도 대륙
+            [-38, -106, 5.2, 7.8, 241],// 동남 태평양 대륙
+            [7, 152, 3.8, 5.0, 263]    // 서태평양 제도
         ];
 
         function pointInPolygon(lat, lon, poly) {
@@ -963,65 +972,216 @@
                 const tmp = seaCandidates[i]; seaCandidates[i] = seaCandidates[j]; seaCandidates[j] = tmp;
             }
 
-            // 기존 270개(육지 180 + 바다 90) 위치는 그대로 유지하고 추가 배치해 총 340개(육지 240 + 바다 100)로 확장
+            // 육지 자원채집지 320개: 전 대륙·추가 육지에 고르게 퍼뜨리고 종류별(큰 돌/벌목장/광산) 공간 균형 최적화
             const landTypes = ['big_stone', 'logging', 'mine'];
-            let placedLand = 0;
-            let landCursor = 0;
-            const tryPlaceLandSite = (t) => {
-                if (occupiedBuffer.has(t.id)) return false;
-                const tooClose = t.neighbors.some(nb => occupiedBuffer.has(nb) || resourceByTile.has(nb));
-                if (tooClose) return false;
-                const type = landTypes[placedLand % landTypes.length];
-                const meta = SITE_META[type];
-                resourceByTile.set(t.id, { tileId: t.id, type, name: meta.name, icon: meta.icon, res: meta.res, isSea: false, maxAmount: SITE_INIT_STOCK });
-                occupiedBuffer.add(t.id);
-                t.neighbors.forEach(nb => occupiedBuffer.add(nb));
-                placedLand++;
-                return true;
+            const targetLandTotal = 320;
+            const maxLandPerType = Math.ceil(targetLandTotal / landTypes.length);
+            const landTypeCounts = { big_stone: 0, logging: 0, mine: 0 };
+            const placedLandIds = new Set();
+            const placedLandList = [];
+
+            const pickBalancedLandType = (center) => {
+                const minCount = Math.min(landTypeCounts.big_stone, landTypeCounts.logging, landTypeCounts.mine);
+                let bestType = landTypes[0];
+                let bestScore = -Infinity;
+                for (let i = 0; i < landTypes.length; i++) {
+                    const tp = landTypes[i];
+                    if (landTypeCounts[tp] >= maxLandPerType) continue;
+                    let maxDot = -1;
+                    for (let j = 0; j < placedLandList.length; j++) {
+                        const p = placedLandList[j];
+                        if (p.type !== tp) continue;
+                        const dot = center[0] * p.center[0] + center[1] * p.center[1] + center[2] * p.center[2];
+                        if (dot > maxDot) maxDot = dot;
+                    }
+                    const minAng = maxDot <= -1 ? Math.PI : Math.acos(Math.max(-1, Math.min(1, maxDot)));
+                    const score = minAng - (landTypeCounts[tp] - minCount) * 0.06;
+                    if (score > bestScore) { bestScore = score; bestType = tp; }
+                }
+                return bestType;
             };
-            while (landCursor < landCandidates.length && placedLand < 180) {
-                tryPlaceLandSite(landCandidates[landCursor++]);
+
+            const landPasses = [
+                { minDeg: 6.5, wide: true },
+                { minDeg: 5.0, wide: true },
+                { minDeg: 3.8, wide: true },
+                { minDeg: 0, wide: true },
+                { minDeg: 0, wide: false }
+            ];
+            for (const pass of landPasses) {
+                if (placedLandList.length >= targetLandTotal) break;
+                const minCos = pass.minDeg > 0 ? Math.cos(pass.minDeg * Math.PI / 180) : 2;
+                for (let i = 0; i < landCandidates.length && placedLandList.length < targetLandTotal; i++) {
+                    const t = landCandidates[i];
+                    if (placedLandIds.has(t.id)) continue;
+                    if (pass.wide) {
+                        if (occupiedBuffer.has(t.id)) continue;
+                        if (t.neighbors.some(nb => occupiedBuffer.has(nb) || placedLandIds.has(nb))) continue;
+                    } else if (t.neighbors.some(nb => placedLandIds.has(nb))) {
+                        continue;
+                    }
+                    if (minCos < 1) {
+                        const c = t.center;
+                        let tooClose = false;
+                        for (let j = 0; j < placedLandList.length; j++) {
+                            const pc = placedLandList[j].center;
+                            if (c[0] * pc[0] + c[1] * pc[1] + c[2] * pc[2] > minCos) { tooClose = true; break; }
+                        }
+                        if (tooClose) continue;
+                    }
+                    const type = pickBalancedLandType(t.center);
+                    placedLandIds.add(t.id);
+                    placedLandList.push({ tileId: t.id, center: t.center, type });
+                    landTypeCounts[type]++;
+                    occupiedBuffer.add(t.id);
+                    t.neighbors.forEach(nb => occupiedBuffer.add(nb));
+                }
             }
 
+            // 같은 종류끼리 가까운 경우 서로 종류를 교환해 반발 에너지(쏠림) 최소화 (수량 균형 유지)
+            const nLand = placedLandList.length;
+            const nearLand = Array.from({ length: nLand }, () => []);
+            const landSwapCos = Math.cos(30 * Math.PI / 180);
+            for (let i = 0; i < nLand; i++) {
+                const ci = placedLandList[i].center;
+                for (let j = i + 1; j < nLand; j++) {
+                    const cj = placedLandList[j].center;
+                    const dot = ci[0] * cj[0] + ci[1] * cj[1] + ci[2] * cj[2];
+                    if (dot > landSwapCos) {
+                        const ang = Math.acos(Math.max(-1, Math.min(1, dot)));
+                        const w = 1 / (ang * ang + 0.0025);
+                        nearLand[i].push([j, w]);
+                        nearLand[j].push([i, w]);
+                    }
+                }
+            }
+            const sameTypeEnergy = (idx, tp, ignoreIdx) => {
+                let sum = 0;
+                const list = nearLand[idx];
+                for (let k = 0; k < list.length; k++) {
+                    const nb = list[k][0];
+                    if (nb === ignoreIdx) continue;
+                    if (placedLandList[nb].type === tp) sum += list[k][1];
+                }
+                return sum;
+            };
+            for (let pass = 0; pass < 8; pass++) {
+                let swapped = false;
+                for (let i = 0; i < nLand; i++) {
+                    const list = nearLand[i];
+                    for (let k = 0; k < list.length; k++) {
+                        const j = list[k][0];
+                        if (j <= i) continue;
+                        const tA = placedLandList[i].type;
+                        const tB = placedLandList[j].type;
+                        if (tA === tB) continue;
+                        const before = sameTypeEnergy(i, tA, j) + sameTypeEnergy(j, tB, i);
+                        const after = sameTypeEnergy(i, tB, j) + sameTypeEnergy(j, tA, i);
+                        if (after < before - 1e-6) {
+                            placedLandList[i].type = tB;
+                            placedLandList[j].type = tA;
+                            swapped = true;
+                        }
+                    }
+                }
+                if (!swapped) break;
+            }
+            for (let i = 0; i < nLand; i++) {
+                const p = placedLandList[i];
+                const meta = SITE_META[p.type];
+                resourceByTile.set(p.tileId, { tileId: p.tileId, type: p.type, name: meta.name, icon: meta.icon, res: meta.res, isSea: false, maxAmount: SITE_INIT_STOCK });
+            }
+
+            // 연안 바다 자원채집지 100개 (진주군락지 50 · 어장 50)
             const seaTypes = ['pearl_bed', 'fishery'];
             let placedSea = 0;
             let seaCursor = 0;
+            const placedSeaList = [];
+            const placedCoastalSeaList = [];
             const tryPlaceSeaSite = (t) => {
                 if (resourceByTile.has(t.id)) return false;
                 if (t.neighbors.some(nb => resourceByTile.has(nb))) return false;
                 const type = seaTypes[placedSea % seaTypes.length];
                 const meta = SITE_META[type];
                 resourceByTile.set(t.id, { tileId: t.id, type, name: meta.name, icon: meta.icon, res: meta.res, isSea: true, maxAmount: SITE_INIT_STOCK });
+                const rec = { center: t.center, type };
+                placedCoastalSeaList.push(rec);
+                placedSeaList.push(rec);
                 placedSea++;
                 return true;
             };
-            while (seaCursor < seaCandidates.length && placedSea < 90) {
-                tryPlaceSeaSite(seaCandidates[seaCursor++]);
-            }
-
-            // 추가 배치: 육지 +60개(총 240개), 바다 +10개(총 100개)
-            while (landCursor < landCandidates.length && placedLand < 240) {
-                tryPlaceLandSite(landCandidates[landCursor++]);
-            }
             while (seaCursor < seaCandidates.length && placedSea < 100) {
                 tryPlaceSeaSite(seaCandidates[seaCursor++]);
             }
 
-            // 추가 배치: 기존 육지 240개·바다 100개 위치는 그대로 유지하고 육지 자원채집지 +80개(총 320개) 확장
-            const targetLandTotal = 320;
-            while (landCursor < landCandidates.length && placedLand < targetLandTotal) {
-                tryPlaceLandSite(landCandidates[landCursor++]);
+            // 넓은 바다(육지에서 2칸 이상 떨어진 외해) 자원채집지 60개 추가 (진주군락지 30 · 어장 30, 총 바다 160개)
+            const openSeaCandidates = tiles.filter(t =>
+                !t.isLand &&
+                Math.abs(t.lat) < 68 &&
+                !resourceByTile.has(t.id) &&
+                !t.neighbors.some(nb => tiles[nb].isLand || tiles[nb].neighbors.some(nb2 => tiles[nb2].isLand))
+            );
+            for (let i = openSeaCandidates.length - 1; i > 0; i--) {
+                const j = Math.floor(rng() * (i + 1));
+                const tmp = openSeaCandidates[i]; openSeaCandidates[i] = openSeaCandidates[j]; openSeaCandidates[j] = tmp;
             }
-            // 넓은 간격으로 포화된 경우에도 인접 타일이 겹치지 않도록 1칸 이상 띄워 나머지 육지 채집지 배치
-            if (placedLand < targetLandTotal) {
-                for (let i = 0; i < landCandidates.length && placedLand < targetLandTotal; i++) {
-                    const t = landCandidates[i];
+            const targetOpenSea = 60;
+            const openSeaCounts = { pearl_bed: 0, fishery: 0 };
+            const maxOpenPerType = Math.ceil(targetOpenSea / seaTypes.length);
+            const placedOpenSeaList = [];
+            const pickBalancedSeaType = (center) => {
+                const minCount = Math.min(openSeaCounts.pearl_bed, openSeaCounts.fishery);
+                let bestType = seaTypes[0];
+                let bestScore = -Infinity;
+                for (let i = 0; i < seaTypes.length; i++) {
+                    const tp = seaTypes[i];
+                    if (openSeaCounts[tp] >= maxOpenPerType) continue;
+                    let maxDot = -1;
+                    for (let j = 0; j < placedSeaList.length; j++) {
+                        const p = placedSeaList[j];
+                        if (p.type !== tp) continue;
+                        const dot = center[0] * p.center[0] + center[1] * p.center[1] + center[2] * p.center[2];
+                        if (dot > maxDot) maxDot = dot;
+                    }
+                    const minAng = maxDot <= -1 ? Math.PI : Math.acos(Math.max(-1, Math.min(1, maxDot)));
+                    const score = minAng - (openSeaCounts[tp] - minCount) * 0.08;
+                    if (score > bestScore) { bestScore = score; bestType = tp; }
+                }
+                return bestType;
+            };
+            const openSeaPasses = [
+                { openDeg: 16, coastDeg: 9 },
+                { openDeg: 12, coastDeg: 6 },
+                { openDeg: 8, coastDeg: 4 },
+                { openDeg: 4, coastDeg: 3 }
+            ];
+            for (const pass of openSeaPasses) {
+                if (placedOpenSeaList.length >= targetOpenSea) break;
+                const openCos = Math.cos(pass.openDeg * Math.PI / 180);
+                const coastCos = Math.cos(pass.coastDeg * Math.PI / 180);
+                for (let i = 0; i < openSeaCandidates.length && placedOpenSeaList.length < targetOpenSea; i++) {
+                    const t = openSeaCandidates[i];
                     if (resourceByTile.has(t.id)) continue;
                     if (t.neighbors.some(nb => resourceByTile.has(nb))) continue;
-                    const type = landTypes[placedLand % landTypes.length];
+                    const c = t.center;
+                    let tooClose = false;
+                    for (let j = 0; j < placedOpenSeaList.length; j++) {
+                        const pc = placedOpenSeaList[j].center;
+                        if (c[0] * pc[0] + c[1] * pc[1] + c[2] * pc[2] > openCos) { tooClose = true; break; }
+                    }
+                    if (tooClose) continue;
+                    for (let j = 0; j < placedCoastalSeaList.length; j++) {
+                        const pc = placedCoastalSeaList[j].center;
+                        if (c[0] * pc[0] + c[1] * pc[1] + c[2] * pc[2] > coastCos) { tooClose = true; break; }
+                    }
+                    if (tooClose) continue;
+                    const type = pickBalancedSeaType(c);
                     const meta = SITE_META[type];
-                    resourceByTile.set(t.id, { tileId: t.id, type, name: meta.name, icon: meta.icon, res: meta.res, isSea: false, maxAmount: SITE_INIT_STOCK });
-                    placedLand++;
+                    resourceByTile.set(t.id, { tileId: t.id, type, name: meta.name, icon: meta.icon, res: meta.res, isSea: true, maxAmount: SITE_INIT_STOCK });
+                    openSeaCounts[type]++;
+                    const rec = { center: c, type };
+                    placedOpenSeaList.push(rec);
+                    placedSeaList.push(rec);
                 }
             }
 
