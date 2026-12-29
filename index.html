@@ -154,6 +154,7 @@
                         <span id="mail-badge" class="hidden absolute -top-1.5 -right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-black flex items-center justify-center">0</span>
                     </button>
                     <button id="btn-logout" type="button" class="px-2.5 py-1.5 rounded-xl bg-rose-950/70 hover:bg-rose-900/80 border border-rose-500/40 text-[11px] font-bold text-rose-200 transition">로그아웃</button>
+                    <button id="btn-delete-account" type="button" class="px-2.5 py-1.5 rounded-xl bg-rose-950/90 hover:bg-rose-700 border border-rose-400/60 text-[11px] font-bold text-rose-100 transition">계정탈퇴</button>
                 </div>
             </div>
 
@@ -3397,13 +3398,15 @@
             myKingdom.territories = [tileId, ...neighbors];
             myKingdom.freeTentsRemaining = 3;
             myKingdom.defeatedFlag = false;
+            const savePromise = saveKingdomNow();
+            lastMarkersSignature = '';
             playSound('capital');
             showToast('👑 수도가 건설되었습니다! 주변 6칸에 무료 천막 3개를 지으세요.', 'emerald');
             refreshAllTerritoryColors();
             updateHUD();
             renderInspector(tileId);
             focusCameraOnTile(tileId, 1.48);
-            await saveKingdomNow();
+            await savePromise;
         }
 
         async function buyEmptyTile(tileId) {
@@ -3487,11 +3490,12 @@
 
             playSound('build');
             showToast(`${BUILDING_META[type].icon} ${BUILDING_META[type].name} 건설 완료!${isFreeTent ? ' (무료 사용)' : ''}`, 'emerald');
+            const savePromise = saveKingdomNow();
             lastMarkersSignature = '';
             refreshAllTerritoryColors();
             updateHUD();
             renderInspector(tileId);
-            await saveKingdomNow();
+            await savePromise;
         }
 
         async function dispatchGatherers(siteTileId, adultCount, youthCount) {
@@ -5272,6 +5276,81 @@
                 document.getElementById('auth-modal').classList.remove('hidden');
                 selectRingMesh.visible = false;
                 refreshAllTerritoryColors();
+            });
+            document.getElementById('btn-delete-account').addEventListener('click', async () => {
+                if (!currentAccount || isDevSession || !myKingdom) return;
+                const savedAcc = currentAccount;
+                const savedKingdom = myKingdom;
+                const id = savedAcc.accountId;
+                const normTribe = normalizeNameKey(savedAcc.tribeName || '');
+                const ok = await askConfirm('계정 탈퇴', `정말 [${savedAcc.tribeName}] 계정을 탈퇴하시겠습니까?\n계정 정보, 영토, 건물, 자원, 군사, 우편이 모두 삭제되며 복구할 수 없습니다.`);
+                if (!ok) return;
+                if (!currentAccount || currentAccount.accountId !== id || isDevSession) return;
+
+                const delBtn = document.getElementById('btn-delete-account');
+                delBtn.disabled = true;
+                delBtn.textContent = '탈퇴 중...';
+                try {
+                    clearPendingSaveTimer();
+                    await Promise.race([cloudSaveQueue, new Promise(r => setTimeout(r, 6000))]);
+                    const hadDirty = dirtyKingdomIds.has(id);
+                    const removedMails = mailsList.filter(m => m.toAccountId === id);
+
+                    // 삭제 요청 중 자동 저장·재동기화·중복 로그아웃 토스트 방지
+                    currentAccount = null;
+                    myKingdom = null;
+                    dirtyKingdomIds.delete(id);
+
+                    if (canUseCloud()) {
+                        try {
+                            const batch = fb.writeBatch(fb.db);
+                            batch.delete(fb.doc(fb.db, 'artifacts', fb.appId, 'public', 'data', 'accounts', id));
+                            batch.delete(fb.doc(fb.db, 'artifacts', fb.appId, 'public', 'data', 'kingdoms', id));
+                            if (normTribe) batch.delete(fb.doc(fb.db, 'artifacts', fb.appId, 'public', 'data', 'tribes', normTribe));
+                            await batch.commit();
+                            removedMails.forEach(rm => fb.deleteDoc(fb.doc(fb.db, 'artifacts', fb.appId, 'public', 'data', 'mails', rm.id)).catch(() => {}));
+                        } catch (err) {
+                            currentAccount = savedAcc;
+                            myKingdom = savedKingdom;
+                            if (hadDirty) dirtyKingdomIds.add(id);
+                            console.warn('Account delete failed:', err);
+                            showToast('계정 탈퇴 처리 중 오류가 발생했습니다. 다시 시도해 주세요.', 'rose');
+                            playSound('error');
+                            return;
+                        }
+                    }
+
+                    const accs = readLocalJson(LS_ACCOUNTS_KEY, {});
+                    delete accs[id];
+                    writeLocalJson(LS_ACCOUNTS_KEY, accs);
+                    const ks = ensureLocalKingdomsCache();
+                    delete ks[id];
+                    commitLocalKingdomsCache();
+                    dirtyKingdomIds.delete(id);
+                    persistDirtyIds();
+                    allKingdomsMap.delete(id);
+                    mailsList = mailsList.filter(m => m.toAccountId !== id);
+                    writeLocalJson(LS_MAILS_KEY, mailsList);
+
+                    isDevSession = false;
+                    selectedTileId = null;
+                    lastMarkersSignature = '';
+                    clearActionMode();
+                    document.getElementById('input-id').value = '';
+                    document.getElementById('input-pw').value = '';
+                    document.getElementById('input-tribe').value = '';
+                    ['top-hud', 'bottom-left-hud', 'tile-inspector', 'chat-drawer', 'time-skip-panel', 'tribe-modal', 'shop-modal', 'dice-modal', 'rank-modal', 'mail-modal', 'battle-modal'].forEach(mid => {
+                        document.getElementById(mid)?.classList.add('hidden');
+                    });
+                    document.getElementById('auth-modal').classList.remove('hidden');
+                    selectRingMesh.visible = false;
+                    refreshAllTerritoryColors();
+                    playSound('click');
+                    showToast(`[${savedAcc.tribeName}] 계정 탈퇴가 완료되었습니다.`, 'emerald');
+                } finally {
+                    delBtn.disabled = false;
+                    delBtn.textContent = '계정탈퇴';
+                }
             });
             document.getElementById('btn-dev-logout').addEventListener('click', () => {
                 isDevSession = false; currentAccount = null;
