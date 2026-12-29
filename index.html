@@ -593,6 +593,11 @@
         function formatCost(cost) {
             return Object.entries(cost || {}).map(([k, v]) => `${RES_META[k]?.icon || ''}${RES_META[k]?.name || k} ${v}`).join(', ');
         }
+        function formatPlainCost(cost) {
+            const entries = Object.entries(cost || {});
+            if (!entries.length) return '없음';
+            return entries.map(([k, v]) => `${RES_META[k]?.name || k} ${v}`).join(', ');
+        }
         function formatDuration(ms) {
             const s = Math.max(0, Math.ceil(ms / 1000));
             const h = Math.floor(s / 3600);
@@ -687,16 +692,18 @@
         }
 
         // 커스텀 확인창
-        function askConfirm(title, message) {
+        function askConfirm(title, message, okText = '확인') {
             return new Promise((resolve) => {
                 const modal = document.getElementById('confirm-modal');
                 document.getElementById('confirm-title').textContent = title;
                 document.getElementById('confirm-msg').textContent = message;
-                modal.classList.remove('hidden');
                 const okBtn = document.getElementById('confirm-ok');
                 const cancelBtn = document.getElementById('confirm-cancel');
+                okBtn.textContent = okText;
+                modal.classList.remove('hidden');
                 const cleanup = (val) => {
                     modal.classList.add('hidden');
+                    okBtn.textContent = '확인';
                     okBtn.removeEventListener('click', onOk);
                     cancelBtn.removeEventListener('click', onCancel);
                     resolve(val);
@@ -3808,6 +3815,7 @@
             }
 
             const bObj = { id: genUid('bld'), type, tileId, hp: BUILDING_MAX_HP, maxHp: BUILDING_MAX_HP };
+            if (isFreeTent) bObj.isFree = true;
             myKingdom.buildings.push(bObj);
 
             if (type === 'tent') {
@@ -3833,23 +3841,194 @@
             await savePromise;
         }
 
+        // 건물 철거 환불 자원 계산 (건설 시 사용한 자원의 30%, 소수점 버림)
+        function getDemolishRefund(bld) {
+            if (!bld || bld.isFree) return {};
+            const cost = BUILDING_META[bld.type]?.cost || {};
+            const refund = {};
+            Object.entries(cost).forEach(([k, v]) => {
+                const amt = Math.floor(v * 0.3);
+                if (amt > 0) refund[k] = amt;
+            });
+            return refund;
+        }
+
+        // 건물별 철거 가능 여부 검사 (작업/의존 건물/출진 군사 보호)
+        function getDemolishIssue(kingdom, bld) {
+            if (!kingdom || !bld) return '철거할 건물을 찾을 수 없습니다.';
+            if (bld.type === 'tent') {
+                const tent = kingdom.tents.find(t => t.buildingId === bld.id);
+                const resd = tent ? kingdom.villagers.filter(v => v.tentId === tent.id) : [];
+                if (resd.some(v => v.taskId)) {
+                    return '이 천막의 부족민이 채집/제작/건조/항해 중이라 철거할 수 없습니다.';
+                }
+            } else if (bld.type === 'barracks') {
+                const sols = kingdom.soldiers.filter(s => s.barracksId === bld.id);
+                if (sols.some(s => s.location !== 'barracks')) {
+                    return '출진 중이거나 수송선에 탑승한 소속 군사가 있어 철거할 수 없습니다.';
+                }
+            } else if (bld.type === 'armory') {
+                if (kingdom.buildings.some(b => b.type === 'blacksmith')) {
+                    return '대장간이 있는 동안에는 무기고를 철거할 수 없습니다. 먼저 대장간을 철거하세요.';
+                }
+            } else if (bld.type === 'blacksmith') {
+                if (kingdom.craftJobs.some(j => j.blacksmithId === bld.id)) {
+                    return '무기를 제작/운반 중인 대장간은 철거할 수 없습니다.';
+                }
+            } else if (bld.type === 'harbor') {
+                if (kingdom.buildings.some(b => b.type === 'shipyard')) {
+                    return '조선소가 있는 동안에는 항구를 철거할 수 없습니다. 먼저 조선소를 철거하세요.';
+                }
+                const remainingHarbors = kingdom.buildings.filter(b => b.type === 'harbor' && b.id !== bld.id);
+                if (remainingHarbors.length === 0 && kingdom.ships.length > 0) {
+                    return '보유 중인 선박이 있어 마지막 항구는 철거할 수 없습니다.';
+                }
+            } else if (bld.type === 'shipyard') {
+                if (kingdom.shipJobs.some(j => j.shipyardId === bld.id)) {
+                    return '선박을 건조/인도 중인 조선소는 철거할 수 없습니다.';
+                }
+            }
+            return null;
+        }
+
+        // 내 건물 철거 및 건설 자원 30% 환불
+        async function demolishBuilding(tileId) {
+            if (!myKingdom || !currentAccount || isDevSession) return;
+            if (myKingdom.capitalTile === tileId) {
+                showToast('수도는 철거할 수 없습니다.', 'rose');
+                playSound('error');
+                return;
+            }
+            const bld = getBuildingOnTile(myKingdom, tileId);
+            if (!bld) return;
+
+            const issue = getDemolishIssue(myKingdom, bld);
+            if (issue) {
+                showToast(issue, 'rose');
+                playSound('error');
+                return;
+            }
+
+            const bm = BUILDING_META[bld.type];
+            const refund = getDemolishRefund(bld);
+            const refundText = bld.isFree ? '없음 (무료 건설 건물)' : formatPlainCost(refund);
+            let confirmMsg = `[${bm?.name || bld.type}] (타일 #${tileId}) 건물을 철거하시겠습니까?\n환불 자원(30%): ${refundText}`;
+
+            if (bld.type === 'tent') {
+                const tent = myKingdom.tents.find(t => t.buildingId === bld.id);
+                const resdCount = tent ? myKingdom.villagers.filter(v => v.tentId === tent.id).length : 0;
+                if (resdCount > 0) confirmMsg += `\n※ 거주 중인 부족민 ${resdCount}명도 함께 사라집니다.`;
+            } else if (bld.type === 'barracks') {
+                const solCount = myKingdom.soldiers.filter(s => s.barracksId === bld.id).length;
+                if (solCount > 0) confirmMsg += `\n※ 병영 대기 군사 ${solCount}명은 해산되며 착용 무기는 무기고로 회수됩니다.`;
+            } else if (bld.type === 'armory') {
+                const totalStock = Object.values(myKingdom.armoryStock || {}).reduce((s, n) => s + (n || 0), 0);
+                if (totalStock > 0) confirmMsg += `\n※ 보관 중인 무기 ${totalStock}개는 유지되며 무기고 재건설 시 다시 확인할 수 있습니다.`;
+            }
+
+            const ok = await askConfirm('건물 철거', confirmMsg, '철거 확정');
+            if (!ok) return;
+
+            if (!myKingdom || !currentAccount || isDevSession) return;
+            const latestBld = getBuildingOnTile(myKingdom, tileId);
+            if (!latestBld || latestBld.id !== bld.id) {
+                showToast('건물 상태가 변경되어 철거를 취소했습니다.', 'amber');
+                if (selectedTileId === tileId) renderInspector(tileId);
+                return;
+            }
+            const recheckIssue = getDemolishIssue(myKingdom, latestBld);
+            if (recheckIssue) {
+                showToast(recheckIssue, 'rose');
+                playSound('error');
+                return;
+            }
+
+            const finalRefund = getDemolishRefund(latestBld);
+
+            if (latestBld.type === 'tent') {
+                const tent = myKingdom.tents.find(t => t.buildingId === latestBld.id);
+                if (tent) {
+                    const removedIds = new Set(myKingdom.villagers.filter(v => v.tentId === tent.id).map(v => v.id));
+                    myKingdom.villagers = myKingdom.villagers.filter(v => !removedIds.has(v.id));
+                    myKingdom.villagers.forEach(v => { if (removedIds.has(v.spouseId)) v.spouseId = null; });
+                    myKingdom.tents = myKingdom.tents.filter(t => t.id !== tent.id);
+                }
+            } else if (latestBld.type === 'barracks') {
+                const removedSols = myKingdom.soldiers.filter(s => s.barracksId === latestBld.id);
+                const removedSolIds = new Set(removedSols.map(s => s.id));
+                removedSols.forEach(sol => {
+                    (sol.equippedWeapons || []).forEach(wk => {
+                        myKingdom.armoryStock[wk] = (myKingdom.armoryStock[wk] || 0) + 1;
+                    });
+                });
+                myKingdom.soldiers = myKingdom.soldiers.filter(s => !removedSolIds.has(s.id));
+                if (actionMode && actionMode.source === 'barracks' && actionMode.originTileId === tileId) {
+                    clearActionMode();
+                }
+            } else if (latestBld.type === 'harbor') {
+                const remainingHarbors = myKingdom.buildings.filter(b => b.type === 'harbor' && b.id !== latestBld.id);
+                if (remainingHarbors.length > 0) {
+                    myKingdom.ships.forEach(sh => {
+                        if (sh.harborId === latestBld.id) sh.harborId = remainingHarbors[0].id;
+                    });
+                }
+            }
+
+            myKingdom.buildings = myKingdom.buildings.filter(b => b.id !== latestBld.id);
+            Object.entries(finalRefund).forEach(([k, v]) => {
+                myKingdom.resources[k] = (myKingdom.resources[k] || 0) + v;
+            });
+
+            playSound('build');
+            const refundToast = Object.keys(finalRefund).length ? ` (환불: ${formatCost(finalRefund)})` : '';
+            showToast(`${bm?.icon || ''} ${bm?.name || '건물'} 철거 완료!${refundToast}`, 'amber');
+            const savePromise = saveKingdomNow();
+            lastMarkersSignature = '';
+            refreshAllTerritoryColors();
+            updateHUD();
+            renderInspector(tileId);
+            if (!document.getElementById('tribe-modal').classList.contains('hidden')) renderTribeModal();
+            await savePromise;
+        }
+
+        // 육지 자원채집지에 대기 중인 성인/청소년 부족민 파견 (최대 10명, 3시간 반복)
         async function dispatchGatherers(siteTileId, adultCount, youthCount) {
             const site = globeData.resourceByTile.get(siteTileId);
-            if (!site || site.isSea) return;
-            if (!myKingdom.territories.includes(siteTileId)) { showToast('내 영토에 있는 육지 채집지에서만 채집할 수 있습니다.', 'rose'); return; }
-            const info = getSiteResourceInfo(siteTileId);
-            if (!info || info.remaining <= 0) { showToast('채집지의 자원이 모두 고갈되었습니다.', 'amber'); return; }
-
-            const existingWorkers = myKingdom.tasks.filter(t => t.siteTileId === siteTileId).reduce((s, t) => s + (t.workers?.length || 0), 0);
-            const room = MAX_GATHERERS_PER_SITE - existingWorkers;
+            if (!site || site.isSea) {
+                showToast('바다 자원채집지는 어선으로만 채집할 수 있습니다.', 'rose');
+                return;
+            }
+            const owner = getTileOwner(siteTileId);
+            if (!myKingdom || !owner || owner.accountId !== myKingdom.accountId) {
+                showToast('내 영토의 자원채집지에서만 채집할 수 있습니다.', 'rose');
+                return;
+            }
+            const sInfo = getSiteResourceInfo(siteTileId);
+            if (!sInfo || sInfo.remaining <= 0) {
+                showToast('자원이 모두 고갈된 채집지입니다.', 'amber');
+                return;
+            }
+            adultCount = Math.max(0, Math.floor(adultCount || 0));
+            youthCount = Math.max(0, Math.floor(youthCount || 0));
             const totalReq = adultCount + youthCount;
-            if (totalReq <= 0) { showToast('최소 1명 이상 선택하세요.', 'amber'); return; }
-            if (totalReq > room) { showToast(`이 채집지에는 최대 ${MAX_GATHERERS_PER_SITE}명까지 보낼 수 있습니다. (남은 자리 ${room}명)`, 'rose'); return; }
-
+            if (totalReq <= 0) {
+                showToast('채집할 인원을 1명 이상 선택하세요.', 'amber');
+                return;
+            }
+            const used = myKingdom.tasks
+                .filter(t => t.siteTileId === siteTileId)
+                .reduce((s, t) => s + (t.workers?.length || 0), 0);
+            const room = MAX_GATHERERS_PER_SITE - used;
+            if (totalReq > room) {
+                showToast(`한 자원채집지에는 최대 ${MAX_GATHERERS_PER_SITE}명까지 채집할 수 있습니다. (남은 자리 ${Math.max(0, room)}명)`, 'rose');
+                return;
+            }
             const idleAdults = myKingdom.villagers.filter(v => !v.taskId && canGatherByAge(v.age) && getTier(v.age) === 'adult');
             const idleYouths = myKingdom.villagers.filter(v => !v.taskId && canGatherByAge(v.age) && getTier(v.age) === 'youth');
             if (adultCount > idleAdults.length || youthCount > idleYouths.length) {
-                showToast('대기 중인 성인/청소년 부족민이 부족합니다. (유아는 채집 불가)', 'rose'); return;
+                showToast('대기 중인 성인 또는 청소년 부족민이 부족합니다.', 'rose');
+                playSound('error');
+                return;
             }
 
             const now = getSimNow();
@@ -4951,6 +5130,16 @@
                     } else if (bld.type === 'harbor' || bld.type === 'shipyard') {
                         html += `<button id="btn-open-port-tab" type="button" class="w-full py-2 rounded-xl bg-sky-600/90 hover:bg-sky-500 text-white font-bold text-xs">⚓ 항구·조선소 메뉴 열기</button>`;
                     }
+                    const demolishRefund = getDemolishRefund(bld);
+                    const demolishBtnText = bld.isFree
+                        ? '건물 철거 (무료 건설 · 환불 없음)'
+                        : `건물 철거 (30% 환불: ${formatPlainCost(demolishRefund)})`;
+                    html += `<div class="pt-2 border-t border-slate-700/60">
+                        <button id="btn-demolish-bld" type="button" class="w-full py-2 rounded-xl bg-rose-950/80 hover:bg-rose-700 border border-rose-500/50 text-rose-100 font-bold text-[11px] flex items-center justify-center gap-1.5 transition">
+                            <svg class="res-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4.5A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5V7m-9 0 1 12.5A2 2 0 0 0 9 21h6a2 2 0 0 0 2-1.5L18 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                            <span>${escapeHtml(demolishBtnText)}</span>
+                        </button>
+                    </div>`;
                     html += `</div>`;
                 } else {
                     html += renderBuildMenuHtml(tileId);
@@ -5029,7 +5218,8 @@
             if (openForgeBtn) openForgeBtn.addEventListener('click', () => openTribeModal('forge'));
             const openPortBtn = document.getElementById('btn-open-port-tab');
             if (openPortBtn) openPortBtn.addEventListener('click', () => openTribeModal('port'));
-
+            const demolishBtn = document.getElementById('btn-demolish-bld');
+            if (demolishBtn && isMine && bld) demolishBtn.addEventListener('click', () => demolishBuilding(tileId));
             const depAtk = document.getElementById('btn-dep-attack');
             if (depAtk) depAtk.addEventListener('click', () => {
                 const ids = myDeployedHere.map(s => s.id);
