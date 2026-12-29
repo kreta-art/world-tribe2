@@ -85,6 +85,7 @@
         .animate-slide-up { animation: slideUp 0.22s ease-out; }
         @keyframes diceSpin { 0% { transform: rotate(0deg) scale(1); } 50% { transform: rotate(180deg) scale(1.18); } 100% { transform: rotate(360deg) scale(1); } }
         .dice-spin { animation: diceSpin 0.45s ease-in-out infinite; }
+        .res-svg { display: inline-block; width: 1.1em; height: 1.1em; vertical-align: -0.18em; flex-shrink: 0; }
     </style>
 </head>
 <body class="overflow-hidden">
@@ -92,7 +93,7 @@
     <div id="globe-container"></div>
 
     <!-- 수도 위 떠다니는 닉네임·인구 오버레이 -->
-    <div id="capital-overlay" class="hidden fixed pointer-events-none z-10 -translate-x-1/2 -translate-y-full transition-opacity duration-150">
+    <div id="capital-overlay" class="hidden fixed left-0 top-0 pointer-events-none z-10 will-change-transform transition-opacity duration-150">
         <div class="glass rounded-2xl px-3 py-1.5 text-center border border-amber-400/50 shadow-lg whitespace-nowrap">
             <div id="cap-ov-name" class="text-[11px] font-black text-amber-300 leading-tight">👑 부족명</div>
             <div id="cap-ov-pop" class="text-[10px] text-slate-200 font-semibold leading-tight mt-0.5">총 0명 · 대기 성0/청0</div>
@@ -100,6 +101,9 @@
         </div>
         <div class="w-0 h-0 border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent border-t-[6px] border-t-amber-400/70 mx-auto"></div>
     </div>
+
+    <!-- 다른 플레이어 수도 위 닉네임 오버레이 -->
+    <div id="other-capitals-overlay" class="fixed inset-0 pointer-events-none z-[9] overflow-hidden"></div>
 
     <!-- 초기 로딩 화면 -->
     <div id="loading-screen" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-slate-950/95 p-6">
@@ -131,12 +135,12 @@
                         <span id="hud-land-count" class="text-[10px] font-bold text-emerald-300 bg-emerald-500/15 rounded-md px-1.5 py-0.5">0칸</span>
                     </div>
                     <div class="flex flex-wrap items-center gap-1 text-[11px] font-bold">
-                        <span class="bg-slate-900/70 rounded-lg px-2 py-1 border border-slate-700/50 text-amber-200" title="나무">🪵 <span id="res-wood">0</span></span>
-                        <span class="bg-slate-900/70 rounded-lg px-2 py-1 border border-slate-700/50 text-slate-200" title="돌">🪨 <span id="res-stone">0</span></span>
-                        <span class="bg-slate-900/70 rounded-lg px-2 py-1 border border-slate-700/50 text-sky-200" title="철">⚙️ <span id="res-iron">0</span></span>
-                        <span class="bg-slate-900/70 rounded-lg px-2 py-1 border border-slate-700/50 text-fuchsia-200" title="진주">🦪 <span id="res-pearl">0</span></span>
-                        <span class="bg-slate-900/70 rounded-lg px-2 py-1 border border-slate-700/50 text-cyan-200" title="물고기">🐟 <span id="res-fish">0</span></span>
-                        <span class="bg-amber-500/20 rounded-lg px-2 py-1 border border-amber-400/50 text-yellow-300" title="골드">🪙 <span id="res-gold">0</span></span>
+                        <span class="inline-flex items-center gap-1 bg-slate-900/70 rounded-lg px-2 py-1 border border-slate-700/50 text-amber-200" title="나무"><svg class="res-svg" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="9" width="16" height="8" rx="3" fill="#92400e"/><rect x="3" y="9" width="16" height="3" rx="1.5" fill="#b45309"/><ellipse cx="18.5" cy="13" rx="3" ry="4" fill="#fde68a" stroke="#78350f" stroke-width="1.2"/><circle cx="18.5" cy="13" r="1.2" fill="#b45309"/><path d="M9 9c0-3 3-4.5 4.5-4.5-.2 2.5-1.7 4.5-4.5 4.5Z" fill="#22c55e"/></svg> <span id="res-wood">0</span></span>
+                        <span class="inline-flex items-center gap-1 bg-slate-900/70 rounded-lg px-2 py-1 border border-slate-700/50 text-slate-200" title="돌"><svg class="res-svg" viewBox="0 0 24 24" aria-hidden="true"><polygon points="6,19 3,13 7,6 15,5 21,11 19,19" fill="#64748b"/><polygon points="7,6 15,5 13,12 6,13" fill="#cbd5e1"/><polygon points="15,5 21,11 13,12" fill="#94a3b8"/><polygon points="6,13 13,12 19,19 6,19" fill="#475569"/></svg> <span id="res-stone">0</span></span>
+                        <span class="inline-flex items-center gap-1 bg-slate-900/70 rounded-lg px-2 py-1 border border-slate-700/50 text-sky-200" title="철"><svg class="res-svg" viewBox="0 0 24 24" aria-hidden="true"><polygon points="3,17 6,10 18,10 21,17" fill="#64748b"/><polygon points="6,10 9,7 19,7 18,10" fill="#e2e8f0"/><polygon points="18,10 19,7 21,14 21,17" fill="#475569"/><line x1="6.5" y1="12.5" x2="17" y2="12.5" stroke="#cbd5e1" stroke-width="1.2" stroke-linecap="round"/></svg> <span id="res-iron">0</span></span>
+                        <span class="inline-flex items-center gap-1 bg-slate-900/70 rounded-lg px-2 py-1 border border-slate-700/50 text-fuchsia-200" title="진주"><svg class="res-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13c0-5 4-8 9-8s9 3 9 8l-3 5H6l-3-5Z" fill="#a21caf"/><path d="M5 13c0-3.5 3-5.8 7-5.8s7 2.3 7 5.8l-2.2 3.2H7.2L5 13Z" fill="#e879f9"/><circle cx="12" cy="13.5" r="4" fill="#fdf4ff" stroke="#f0abfc" stroke-width="0.9"/><circle cx="10.7" cy="12.2" r="1.1" fill="#ffffff"/></svg> <span id="res-pearl">0</span></span>
+                        <span class="inline-flex items-center gap-1 bg-slate-900/70 rounded-lg px-2 py-1 border border-slate-700/50 text-cyan-200" title="물고기"><svg class="res-svg" viewBox="0 0 24 24" aria-hidden="true"><polygon points="2,12 7,7.5 7,16.5" fill="#0891b2"/><ellipse cx="13.5" cy="12" rx="7.5" ry="5" fill="#22d3ee"/><path d="M9 12.8c2.2 2.4 7.8 2.4 10.5.3-.8 2.3-3.2 3.7-6 3.7-2.1 0-3.8-.9-4.5-2.2Z" fill="#a5f3fc"/><circle cx="17.5" cy="11" r="1.2" fill="#083344"/></svg> <span id="res-fish">0</span></span>
+                        <span class="inline-flex items-center gap-1 bg-amber-500/20 rounded-lg px-2 py-1 border border-amber-400/50 text-yellow-300" title="골드"><svg class="res-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#eab308" stroke="#a16207" stroke-width="1.4"/><circle cx="12" cy="12" r="6.3" fill="#facc15" stroke="#fef08a" stroke-width="1.1"/><rect x="10.7" y="8" width="2.6" height="8" rx="1.2" fill="#fef9c3"/></svg> <span id="res-gold">0</span></span>
                     </div>
                 </div>
                 <!-- 기능 버튼 모음 -->
@@ -168,28 +172,11 @@
         </div>
     </div>
 
-    <!-- 좌하단 정보 & 테스트 시간 패스트포워드 -->
+    <!-- 좌하단 정보 -->
     <div id="bottom-left-hud" class="hidden fixed bottom-3 left-3 z-20 flex flex-col gap-2 max-w-[90vw]">
-        <div id="time-skip-panel" class="hidden glass-strong rounded-2xl p-3 border border-emerald-400/40 w-64 space-y-2 animate-slide-up">
-            <div class="flex items-center justify-between">
-                <span class="text-xs font-extrabold text-emerald-300">⏱️ 실시간 테스트 도구</span>
-                <button id="btn-close-timeskip" type="button" class="text-slate-400 hover:text-white text-xs font-bold">✕</button>
-            </div>
-            <p class="text-[10px] text-slate-300 leading-relaxed">현재 시간 오프셋: <b id="sim-offset-label" class="text-amber-300">0분</b><br/>테스트용으로 시간 경과와 골드를 시뮬레이션합니다.</p>
-            <div class="grid grid-cols-3 gap-1.5 text-[11px] font-bold">
-                <button data-skip-min="1" type="button" class="py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600/60">+1분</button>
-                <button data-skip-min="2" type="button" class="py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600/60">+2분</button>
-                <button data-skip-min="5" type="button" class="py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600/60">+5분</button>
-                <button data-skip-min="10" type="button" class="py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600/60">+10분</button>
-                <button data-skip-min="60" type="button" class="py-1.5 rounded-lg bg-emerald-800/80 hover:bg-emerald-700 border border-emerald-400/50">+1시간</button>
-                <button data-skip-min="180" type="button" class="py-1.5 rounded-lg bg-emerald-700/80 hover:bg-emerald-600 border border-emerald-300/50">+3시간</button>
-            </div>
-            <button id="btn-test-gold" type="button" class="w-full py-1.5 rounded-lg btn-gold text-[11px] font-black">🪙 +100 골드 (테스트 지급)</button>
-        </div>
         <div class="flex flex-wrap items-center gap-1.5">
             <span id="tile-count-badge" class="glass rounded-xl px-2.5 py-1.5 text-[10px] font-bold text-slate-200">육지 0칸</span>
             <span id="sync-mode-badge" class="glass rounded-xl px-2.5 py-1.5 text-[10px] font-bold text-cyan-200">⏳ 연결 중...</span>
-            <button id="btn-toggle-timeskip" type="button" class="glass hover:bg-slate-800/80 rounded-xl px-2.5 py-1.5 text-[10px] font-bold text-emerald-300 border border-emerald-400/35">⏱️ 실시간</button>
             <button id="btn-focus-capital" type="button" class="glass hover:bg-slate-800/80 rounded-xl px-2.5 py-1.5 text-[10px] font-bold text-amber-200">🌍 수도로</button>
         </div>
     </div>
@@ -221,9 +208,25 @@
                 <button id="tab-signup" type="button" class="py-2 rounded-xl text-xs font-extrabold text-slate-300 hover:text-white transition">회원가입</button>
             </div>
             <form id="auth-form" class="space-y-3">
-                <div id="field-tribe" class="hidden">
-                    <label class="block text-[11px] font-bold text-slate-300 mb-1">부족명 (닉네임 · 중복 불가)</label>
-                    <input id="input-tribe" type="text" maxlength="16" placeholder="예: 태양부족" class="w-full rounded-xl bg-slate-900/90 border border-slate-700 focus:border-emerald-400 px-3.5 py-2.5 text-sm text-white outline-none transition" />
+                <div id="field-tribe" class="hidden space-y-3">
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-300 mb-1">부족명 (닉네임 · 중복 불가)</label>
+                        <input id="input-tribe" type="text" maxlength="16" placeholder="예: 태양부족" class="w-full rounded-xl bg-slate-900/90 border border-slate-700 focus:border-emerald-400 px-3.5 py-2.5 text-sm text-white outline-none transition" />
+                    </div>
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label for="input-tribe-color" class="block text-[11px] font-bold text-slate-300">영토 색깔 선택</label>
+                            <span class="inline-flex items-center gap-1.5 text-[10px] font-mono text-slate-300">
+                                <span id="tribe-color-preview" class="w-3 h-3 rounded-full border border-white/60" style="background:#ef4444"></span>
+                                <span id="tribe-color-hex">#EF4444</span>
+                            </span>
+                        </div>
+                        <div id="tribe-color-swatches" class="grid grid-cols-5 sm:grid-cols-10 gap-1.5 mb-2"></div>
+                        <label class="flex items-center justify-between gap-2 bg-slate-900/80 border border-slate-700/80 rounded-xl px-3 py-1.5 cursor-pointer hover:border-emerald-400/60 transition">
+                            <span class="text-[11px] font-semibold text-slate-300">직접 색깔 고르기</span>
+                            <input id="input-tribe-color" type="color" value="#ef4444" class="w-8 h-6 rounded cursor-pointer bg-transparent border-0 p-0" />
+                        </label>
+                    </div>
                 </div>
                 <div>
                     <label class="block text-[11px] font-bold text-slate-300 mb-1">아이디 (중복 불가)</label>
@@ -263,7 +266,7 @@
             <div class="px-4 py-3 border-b border-slate-700/60 flex items-center justify-between">
                 <div class="flex items-center gap-2">
                     <h2 class="text-base font-black text-amber-300">🛒 상점 & 보관함</h2>
-                    <span id="shop-gold-pill" class="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-[11px] font-extrabold text-yellow-300">🪙 0</span>
+                    <span id="shop-gold-pill" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-[11px] font-extrabold text-yellow-300"><svg class="res-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#eab308" stroke="#a16207" stroke-width="1.4"/><circle cx="12" cy="12" r="6.3" fill="#facc15" stroke="#fef08a" stroke-width="1.1"/><rect x="10.7" y="8" width="2.6" height="8" rx="1.2" fill="#fef9c3"/></svg> 0</span>
                 </div>
                 <button data-close-modal="shop-modal" type="button" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold">✕</button>
             </div>
@@ -424,34 +427,45 @@
         const BUILDING_MAX_HP = 500;
         const TRANSPORT_MAX_HP = 500;
         const SITE_INIT_STOCK = 1200;
-        const MAX_GATHERERS_PER_SITE = 10;
         const MAX_TENT_RESIDENTS = 15;
+        const MAX_GATHERERS_PER_SITE = 10;
         const MAX_BARRACKS_SOLDIERS = 10;
         const MAX_FORGE_QUEUE = 5;
         const MAX_SHIPYARD_QUEUE = 3;
         const MAX_FISHING_CREW = 5;
         const MAX_TRANSPORT_PASSENGERS = 15;
-
         const TRIBE_COLORS = [
-            '#ef4444', '#f97316', '#eab308', '#22c55e', '#14b8a6',
-            '#06b6d4', '#3b82f6', '#8b5cf6', '#ec4899', '#f43f5e'
+            '#ef4444', '#f97316', '#f59e0b', '#eab308', '#22c55e',
+            '#14b8a6', '#06b6d4', '#3b82f6', '#8b5cf6', '#ec4899'
         ];
+        const SVG_ICONS = {
+            wood: '<svg class="res-svg" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="9" width="16" height="8" rx="3" fill="#92400e"/><rect x="3" y="9" width="16" height="3" rx="1.5" fill="#b45309"/><ellipse cx="18.5" cy="13" rx="3" ry="4" fill="#fde68a" stroke="#78350f" stroke-width="1.2"/><circle cx="18.5" cy="13" r="1.2" fill="#b45309"/><path d="M9 9c0-3 3-4.5 4.5-4.5-.2 2.5-1.7 4.5-4.5 4.5Z" fill="#22c55e"/></svg>',
+            stone: '<svg class="res-svg" viewBox="0 0 24 24" aria-hidden="true"><polygon points="6,19 3,13 7,6 15,5 21,11 19,19" fill="#64748b"/><polygon points="7,6 15,5 13,12 6,13" fill="#cbd5e1"/><polygon points="15,5 21,11 13,12" fill="#94a3b8"/><polygon points="6,13 13,12 19,19 6,19" fill="#475569"/></svg>',
+            iron: '<svg class="res-svg" viewBox="0 0 24 24" aria-hidden="true"><polygon points="3,17 6,10 18,10 21,17" fill="#64748b"/><polygon points="6,10 9,7 19,7 18,10" fill="#e2e8f0"/><polygon points="18,10 19,7 21,14 21,17" fill="#475569"/><line x1="6.5" y1="12.5" x2="17" y2="12.5" stroke="#cbd5e1" stroke-width="1.2" stroke-linecap="round"/></svg>',
+            pearl: '<svg class="res-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13c0-5 4-8 9-8s9 3 9 8l-3 5H6l-3-5Z" fill="#a21caf"/><path d="M5 13c0-3.5 3-5.8 7-5.8s7 2.3 7 5.8l-2.2 3.2H7.2L5 13Z" fill="#e879f9"/><circle cx="12" cy="13.5" r="4" fill="#fdf4ff" stroke="#f0abfc" stroke-width="0.9"/><circle cx="10.7" cy="12.2" r="1.1" fill="#ffffff"/></svg>',
+            fish: '<svg class="res-svg" viewBox="0 0 24 24" aria-hidden="true"><polygon points="2,12 7,7.5 7,16.5" fill="#0891b2"/><ellipse cx="13.5" cy="12" rx="7.5" ry="5" fill="#22d3ee"/><path d="M9 12.8c2.2 2.4 7.8 2.4 10.5.3-.8 2.3-3.2 3.7-6 3.7-2.1 0-3.8-.9-4.5-2.2Z" fill="#a5f3fc"/><circle cx="17.5" cy="11" r="1.2" fill="#083344"/></svg>',
+            gold: '<svg class="res-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#eab308" stroke="#a16207" stroke-width="1.4"/><circle cx="12" cy="12" r="6.3" fill="#facc15" stroke="#fef08a" stroke-width="1.1"/><rect x="10.7" y="8" width="2.6" height="8" rx="1.2" fill="#fef9c3"/></svg>',
+            logging: '<svg class="res-svg" viewBox="0 0 24 24" aria-hidden="true"><rect x="10.3" y="16" width="3.4" height="5" rx="0.8" fill="#78350f"/><polygon points="12,3 5,11.5 19,11.5" fill="#22c55e"/><polygon points="12,7.5 4,17 20,17" fill="#15803d"/></svg>',
+            mine: '<svg class="res-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19L16 8" stroke="#b45309" stroke-width="2.6" stroke-linecap="round"/><path d="M10.5 5.5c3.5-.8 7 .5 8.5 4l-3 1.2c-1-1.9-3-2.9-5.5-2.4Z" fill="#94a3b8" stroke="#e2e8f0" stroke-width="0.6"/><polygon points="17.5,14 21,17.5 17.5,21 14,17.5" fill="#38bdf8" stroke="#bae6fd" stroke-width="0.8"/></svg>',
+            stone_axe: '<svg class="res-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20L17 7" stroke="#b45309" stroke-width="3" stroke-linecap="round"/><polygon points="11,5 17.5,4 20.5,9.5 15,12.5 12,10" fill="#94a3b8"/><polygon points="17.5,4 20.5,9.5 18.2,10.8 15.8,6.2" fill="#e2e8f0"/><rect x="12.2" y="7.8" width="4.2" height="2" rx="0.7" transform="rotate(-45 14.3 8.8)" fill="#78350f"/></svg>'
+        };
+        const ALL_SAFE_SVGS = new Set(Object.values(SVG_ICONS));
 
         const RES_META = {
-            wood: { name: '나무', icon: '🪵' },
-            stone: { name: '돌', icon: '🪨' },
-            iron: { name: '철', icon: '⚙️' },
-            pearl: { name: '진주', icon: '🦪' },
-            fish: { name: '물고기', icon: '🐟' },
-            gold: { name: '골드', icon: '🪙' }
+            wood: { name: '나무', icon: SVG_ICONS.wood },
+            stone: { name: '돌', icon: SVG_ICONS.stone },
+            iron: { name: '철', icon: SVG_ICONS.iron },
+            pearl: { name: '진주', icon: SVG_ICONS.pearl },
+            fish: { name: '물고기', icon: SVG_ICONS.fish },
+            gold: { name: '골드', icon: SVG_ICONS.gold }
         };
 
         const SITE_META = {
-            big_stone: { name: '큰 돌', icon: '🪨', res: 'stone', isSea: false, color: '#94a3b8' },
-            logging: { name: '벌목장', icon: '🌲', res: 'wood', isSea: false, color: '#16a34a' },
-            mine: { name: '광산', icon: '⛏️', res: 'iron', isSea: false, color: '#38bdf8' },
-            pearl_bed: { name: '진주군락지', icon: '🦪', res: 'pearl', isSea: true, color: '#e879f9' },
-            fishery: { name: '어장', icon: '🐟', res: 'fish', isSea: true, color: '#22d3ee' }
+            big_stone: { name: '큰 돌', icon: SVG_ICONS.stone, res: 'stone', isSea: false, color: '#94a3b8' },
+            logging: { name: '벌목장', icon: SVG_ICONS.logging, res: 'wood', isSea: false, color: '#16a34a' },
+            mine: { name: '광산', icon: SVG_ICONS.mine, res: 'iron', isSea: false, color: '#38bdf8' },
+            pearl_bed: { name: '진주군락지', icon: SVG_ICONS.pearl, res: 'pearl', isSea: true, color: '#e879f9' },
+            fishery: { name: '어장', icon: SVG_ICONS.fish, res: 'fish', isSea: true, color: '#22d3ee' }
         };
 
         const BUILDING_META = {
@@ -465,7 +479,7 @@
 
         const WEAPON_META = {
             stone_knife: { name: '돌칼', icon: '🗡️', slot: 'melee', atk: 10, hp: 0, speedPenalty: 0, adults: 1, timeMs: 1 * MIN_MS, cost: { stone: 5 } },
-            stone_axe: { name: '돌도끼', icon: '🪓', slot: 'melee', atk: 20, hp: 0, speedPenalty: 0, adults: 1, timeMs: 2 * MIN_MS, cost: { stone: 3, wood: 5 } },
+            stone_axe: { name: '돌도끼', icon: SVG_ICONS.stone_axe, slot: 'melee', atk: 20, hp: 0, speedPenalty: 0, adults: 1, timeMs: 2 * MIN_MS, cost: { stone: 3, wood: 5 } },
             stone_shield: { name: '돌방패', icon: '🛡️', slot: 'shield', atk: 0, hp: 60, speedPenalty: 0, adults: 1, timeMs: 2 * MIN_MS, cost: { stone: 5 } },
             bow: { name: '활', icon: '🏹', slot: 'ranged', atk: 20, hp: 0, speedPenalty: 0, adults: 2, timeMs: 4 * MIN_MS, cost: { stone: 10, wood: 5 } },
             iron_sword: { name: '철제칼', icon: '⚔️', slot: 'melee', atk: 50, hp: 0, speedPenalty: 0, adults: 2, timeMs: 7 * MIN_MS, cost: { iron: 7, wood: 5, stone: 5 } },
@@ -490,7 +504,6 @@
         const memStore = new Map();
         let uidSeq = 0;
         let simOffsetMs = 0;
-        let totalSkippedMins = 0;
         let lastMonotonicTs = 0;
         let appBooted = false;
 
@@ -560,10 +573,22 @@
         function getKstDateKey() {
             return new Date(Date.now() + 9 * HOUR_MS).toISOString().slice(0, 10);
         }
+        // 한국 시간(KST) 기준 해당 주의 월요일 00시 날짜 키(YYYY-MM-DD) 반환
+        function getKstWeekKey(nowMs = Date.now()) {
+            const kst = new Date(nowMs + 9 * HOUR_MS);
+            const day = kst.getUTCDay(); // 0=일, 1=월, ..., 6=토
+            const diffToMonday = day === 0 ? -6 : 1 - day;
+            kst.setUTCDate(kst.getUTCDate() + diffToMonday);
+            return kst.toISOString().slice(0, 10);
+        }
         function escapeHtml(str) {
             return String(str ?? '').replace(/[&<>"']/g, ch => ({
                 '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
             }[ch]));
+        }
+        function toSafeHtmlWithIcons(raw) {
+            const parts = String(raw ?? '').split(/(<svg class="res-svg"[\s\S]*?<\/svg>)/g);
+            return parts.map(p => (ALL_SAFE_SVGS.has(p) ? p : escapeHtml(p))).join('');
         }
         function formatCost(cost) {
             return Object.entries(cost || {}).map(([k, v]) => `${RES_META[k]?.icon || ''}${RES_META[k]?.name || k} ${v}`).join(', ');
@@ -652,7 +677,7 @@
             };
             const el = document.createElement('div');
             el.className = `pointer-events-auto rounded-2xl border px-4 py-2 text-xs font-bold shadow-xl backdrop-blur-md animate-slide-up ${palettes[color] || palettes.emerald}`;
-            el.textContent = msg;
+            el.innerHTML = toSafeHtmlWithIcons(msg);
             container.appendChild(el);
             setTimeout(() => {
                 el.style.transition = 'opacity 0.25s ease';
@@ -1251,6 +1276,13 @@
         let mailsList = [];
         let lastReadChatAt = 0;
         let simTimer = null;
+        let lastCheckedWeeklyKey = null;
+        let weeklyMailCheckRunning = false;
+        const otherCapOverlayEls = new Map();
+        let ovWorldPos = null;
+        let ovCamDir = null;
+        let ovSurfNorm = null;
+        let ovProj = null;
 
         /* =========================================================
          * 5. Three.js 지구본 씬, 지오메트리 & 아날로그 3D 모션 엔진
@@ -1857,134 +1889,283 @@
                     } else if (j.stage === 'delivering') {
                         const dur = Math.max(1000, (j.deliverEndAt || (j.finishAt + DELIVER_ANIM_MS)) - j.finishAt);
                         const t = Math.max(0, Math.min(1, (simNow - j.finishAt) / dur));
-                        const boat = getShipUnit(sUsed++, j.shipType, '#38bdf8');
-                        orientSurfacePos(boat, yard.tileId, harbor.tileId, t, 1.006, 0.003);
-                    }
-                }
-
-                // 4. 어선 / 수송선 항해 및 하선 후 수도 운반 모션
-                for (const sh of (myKingdom.ships || [])) {
-                    const harbor = myKingdom.buildings.find(b => b.id === sh.harborId) || myKingdom.buildings.find(b => b.type === 'harbor');
-                    const hTile = harbor ? harbor.tileId : myKingdom.capitalTile;
-                    if (hTile === null || sh.targetTileId === null) continue;
-                    if (sh.status === 'sailing_to_site' || sh.status === 'sailing_to_coast') {
-                        const t = Math.max(0, Math.min(1, (simNow - sh.departAt) / Math.max(1000, sh.arriveAt - sh.departAt)));
-                        const boat = getShipUnit(sUsed++, sh.type, sh.type === 'fishing' ? '#22d3ee' : '#fde047');
-                        orientSurfacePos(boat, hTile, sh.targetTileId, t, 1.0032 + Math.sin(perfNow * 0.006) * 0.0008, 0.004);
-                        boat.rotateZ(Math.sin(perfNow * 0.007) * 0.14);
-                    } else if (sh.status === 'returning') {
-                        const t = Math.max(0, Math.min(1, (simNow - sh.returnStartAt) / Math.max(1000, sh.returnEndAt - sh.returnStartAt)));
-                        const boat = getShipUnit(sUsed++, sh.type, '#34d399');
-                        orientSurfacePos(boat, sh.targetTileId, hTile, t, 1.0032 + Math.sin(perfNow * 0.006) * 0.0008, 0.004);
-                        boat.rotateZ(Math.sin(perfNow * 0.007) * 0.14);
-                    } else if (sh.status === 'gathering') {
-                        const boat = getShipUnit(sUsed++, 'fishing', '#38bdf8');
-                        orientSurfacePos(boat, sh.targetTileId, sh.targetTileId, 0.5, 1.003 + Math.sin(perfNow * 0.005) * 0.0008, 0);
-                        boat.rotateZ(Math.sin(perfNow * 0.005) * 0.12);
-                    } else if (sh.status === 'delivering_to_capital') {
-                        const p = Math.max(0, Math.min(1, (simNow - sh.deliverStartAt) / Math.max(1000, sh.deliverEndAt - sh.deliverStartAt)));
-                        const visN = Math.min(3, (sh.passengers || []).length || 1);
-                        const firstTentTile = myKingdom.tents[0]?.tileId ?? myKingdom.capitalTile;
-                        for (let i = 0; i < visN; i++) {
-                            const u = getHumanUnit(hUsed++, '#22d3ee');
-                            const bob = Math.abs(Math.sin(perfNow * 0.021 + i)) * 0.0014;
-                            if (p < 0.65) orientSurfacePos(u, hTile, myKingdom.capitalTile, p / 0.65, 1.0066 + bob, 0.0025);
-                            else orientSurfacePos(u, myKingdom.capitalTile, firstTentTile, (p - 0.65) / 0.35, 1.0066 + bob, 0.002);
-                            const swing = Math.sin(perfNow * 0.024 + i) * 0.7;
+                        if (globeData.tiles[yard.tileId] && globeData.tiles[harbor.tileId]) {
+                            const shVis = getShipUnit(sUsed++, j.shipType, myKingdom.color);
+                            orientSurfacePos(shVis, yard.tileId, harbor.tileId, t, 1.0055 + Math.sin(perfNow * 0.008) * 0.0008, 0.002);
+                            const u = getHumanUnit(hUsed++, '#38bdf8');
+                            orientSurfacePos(u, yard.tileId, harbor.tileId, t, 1.007 + Math.abs(Math.sin(perfNow * 0.02)) * 0.0012, 0.0025);
+                            const swing = Math.sin(perfNow * 0.022) * 0.7;
                             u.userData.armL.rotation.x = swing;
                             u.userData.armR.rotation.x = -swing;
                         }
                     }
                 }
+
+                // 4. 선박 항해 (어선 · 수송선) 및 하선 후 수도 운반
+                const fallbackHarbor = myKingdom.buildings.find(b => b.type === 'harbor');
+                for (const sh of (myKingdom.ships || [])) {
+                    if (sh.targetTileId === null || sh.targetTileId === undefined || !globeData.tiles[sh.targetTileId]) continue;
+                    const harbor = (sh.harborId ? myKingdom.buildings.find(b => b.id === sh.harborId) : null) || fallbackHarbor;
+                    const homeTile = harbor ? harbor.tileId : myKingdom.capitalTile;
+                    if (homeTile === null || homeTile === undefined || !globeData.tiles[homeTile]) continue;
+                    const wave = Math.sin(perfNow * 0.006 + sUsed * 1.3) * 0.0007;
+
+                    if (sh.type === 'fishing') {
+                        if (sh.status === 'sailing_to_site') {
+                            const dur = Math.max(1000, (sh.arriveAt || 0) - (sh.departAt || 0));
+                            const t = Math.max(0, Math.min(1, (simNow - (sh.departAt || 0)) / dur));
+                            const s = getShipUnit(sUsed++, 'fishing', '#22d3ee');
+                            orientSurfacePos(s, homeTile, sh.targetTileId, t, 1.0022 + wave, 0.0015);
+                            s.rotateZ(Math.sin(perfNow * 0.008 + sUsed) * 0.06);
+                        } else if (sh.status === 'gathering') {
+                            const s = getShipUnit(sUsed++, 'fishing', '#22d3ee');
+                            orientSurfacePos(s, sh.targetTileId, sh.targetTileId, 0.5, 1.0025 + wave, 0);
+                            s.rotateZ(Math.sin(perfNow * 0.005 + sUsed) * 0.08);
+                        } else if (sh.status === 'returning') {
+                            const dur = Math.max(1000, (sh.returnEndAt || 0) - (sh.returnStartAt || 0));
+                            const t = Math.max(0, Math.min(1, (simNow - (sh.returnStartAt || 0)) / dur));
+                            const s = getShipUnit(sUsed++, 'fishing', '#22d3ee');
+                            orientSurfacePos(s, sh.targetTileId, homeTile, t, 1.0022 + wave, 0.0015);
+                            s.rotateZ(Math.sin(perfNow * 0.008 + sUsed) * 0.06);
+                        } else if (sh.status === 'delivering_to_capital' && myKingdom.capitalTile !== null && globeData.tiles[myKingdom.capitalTile]) {
+                            const dur = Math.max(1000, (sh.deliverEndAt || 0) - (sh.deliverStartAt || 0));
+                            const t = Math.max(0, Math.min(1, (simNow - (sh.deliverStartAt || 0)) / dur));
+                            const u = getHumanUnit(hUsed++, '#22d3ee');
+                            const bob = Math.abs(Math.sin(perfNow * 0.02)) * 0.0012;
+                            orientSurfacePos(u, homeTile, myKingdom.capitalTile, t, 1.0068 + bob, 0.0024);
+                            const site = globeData.resourceByTile.get(sh.targetTileId);
+                            u.userData.bundle.visible = true;
+                            u.userData.bundle.material.color.set(SITE_META[site?.type]?.color || '#22d3ee');
+                            const swing = Math.sin(perfNow * 0.023) * 0.7;
+                            u.userData.armL.rotation.x = swing;
+                            u.userData.armR.rotation.x = -swing;
+                        }
+                    } else if (sh.type === 'transport') {
+                        if (sh.status === 'sailing_to_coast') {
+                            const dur = Math.max(1000, (sh.arriveAt || 0) - (sh.departAt || 0));
+                            const t = Math.max(0, Math.min(1, (simNow - (sh.departAt || 0)) / dur));
+                            const s = getShipUnit(sUsed++, 'transport', myKingdom.color || '#fde047');
+                            orientSurfacePos(s, homeTile, sh.targetTileId, t, 1.0025 + wave, 0.0018);
+                            s.rotateZ(Math.sin(perfNow * 0.007 + sUsed) * 0.05);
+                        } else if (sh.status === 'returning') {
+                            const dur = Math.max(1000, (sh.returnEndAt || 0) - (sh.returnStartAt || 0));
+                            const t = Math.max(0, Math.min(1, (simNow - (sh.returnStartAt || 0)) / dur));
+                            const s = getShipUnit(sUsed++, 'transport', myKingdom.color || '#fde047');
+                            orientSurfacePos(s, sh.targetTileId, homeTile, t, 1.0025 + wave, 0.0018);
+                            s.rotateZ(Math.sin(perfNow * 0.007 + sUsed) * 0.05);
+                        }
+                    }
+                }
+
+                // 5. 점령지 주둔 군사 표시
+                const deployedCountByTile = new Map();
+                for (const sol of (myKingdom.soldiers || [])) {
+                    if (sol.location !== 'deployed' || sol.deployedTileId === null || sol.deployedTileId === undefined || !globeData.tiles[sol.deployedTileId]) continue;
+                    const cnt = deployedCountByTile.get(sol.deployedTileId) || 0;
+                    if (cnt >= 3) continue;
+                    deployedCountByTile.set(sol.deployedTileId, cnt + 1);
+                    const u = getHumanUnit(hUsed++, myKingdom.color || '#ef4444');
+                    orientSurfacePos(u, sol.deployedTileId, sol.deployedTileId, 0.5, 1.0068 + Math.abs(Math.sin(perfNow * 0.006 + cnt)) * 0.0005, 0);
+                    const ang = cnt * ((Math.PI * 2) / 3);
+                    u.translateX(Math.cos(ang) * 0.0038);
+                    u.translateZ(Math.sin(ang) * 0.0038);
+                }
             } else {
                 shieldDomeMesh.visible = false;
             }
 
-            // 5. 일시적 채집 운반/징집/전투 충돌 모션
+            // 6. 아날로그 일회성 이동/왕복 운반/전투 연출
             for (let i = transitVisuals.length - 1; i >= 0; i--) {
                 const tv = transitVisuals[i];
-                const p = (perfNow - tv.start) / tv.duration;
-                if (p >= 1) { transitVisuals.splice(i, 1); continue; }
+                if (perfNow < tv.start) continue;
+                const elapsed = perfNow - tv.start;
+                if (elapsed >= tv.duration) {
+                    transitVisuals.splice(i, 1);
+                    continue;
+                }
+                if (!globeData.tiles[tv.fromTile] || !globeData.tiles[tv.toTile]) {
+                    transitVisuals.splice(i, 1);
+                    continue;
+                }
+                const p = Math.max(0, Math.min(1, elapsed / Math.max(1, tv.duration)));
+                const swing = Math.sin(perfNow * 0.024 + i) * 0.78;
+                const bob = Math.abs(Math.sin(perfNow * 0.02 + i)) * 0.0014;
+
                 if (tv.kind === 'harvest_trip') {
-                    if (p < 0) continue; // 순차 출발 대기
-                    const u = getHumanUnit(hUsed++, p < 0.5 ? '#34d399' : '#fde047');
-                    const bob = Math.abs(Math.sin(perfNow * 0.021)) * 0.0014;
+                    const retTile = (tv.returnTile !== null && tv.returnTile !== undefined && globeData.tiles[tv.returnTile]) ? tv.returnTile : tv.fromTile;
+                    const u = getHumanUnit(hUsed++, tv.colorA || '#34d399');
                     if (p < 0.5) {
-                        // 자원 채집 완료 -> 꾸러미를 들고 수도로 이동
-                        orientSurfacePos(u, tv.fromTile, tv.toTile, p * 2, 1.0068 + bob, 0.0026);
+                        const sub = p * 2;
+                        orientSurfacePos(u, tv.fromTile, tv.toTile, sub, 1.0068 + bob, 0.0024);
                         u.userData.bundle.visible = true;
                         u.userData.bundle.material.color.set(tv.colorB || '#34d399');
-                        u.userData.armL.rotation.x = -1.1;
-                        u.userData.armR.rotation.x = -1.1;
                     } else {
-                        // 수도 저장 완료 -> 채집지(종료 시 천막)로 복귀
-                        const retTile = (tv.returnTile !== undefined && tv.returnTile !== null) ? tv.returnTile : tv.fromTile;
-                        orientSurfacePos(u, tv.toTile, retTile, (p - 0.5) * 2, 1.0066 + bob, 0.0024);
-                        const swing = Math.sin(perfNow * 0.024) * 0.72;
-                        u.userData.armL.rotation.x = swing;
-                        u.userData.armR.rotation.x = -swing;
+                        const sub = (p - 0.5) * 2;
+                        orientSurfacePos(u, tv.toTile, retTile, sub, 1.0068 + bob, 0.0022);
+                        u.userData.bundle.visible = false;
                     }
+                    u.userData.armL.rotation.x = swing;
+                    u.userData.armR.rotation.x = -swing;
                 } else if (tv.kind === 'battle') {
-                    const uA = getHumanUnit(hUsed++, tv.colorA);
-                    const uB = getHumanUnit(hUsed++, tv.colorB);
-                    if (p < 0.45) {
-                        orientSurfacePos(uA, tv.fromTile, tv.toTile, p / 0.45, 1.008, 0.004);
-                        orientSurfacePos(uB, tv.toTile, tv.toTile, 0.5, 1.008, 0);
+                    const uA = getHumanUnit(hUsed++, tv.colorA || '#f43f5e');
+                    const uD = getHumanUnit(hUsed++, tv.colorB || '#38bdf8');
+                    if (p < 0.35) {
+                        const sub = p / 0.35;
+                        orientSurfacePos(uA, tv.fromTile, tv.toTile, sub, 1.007 + bob, 0.003);
+                        uA.userData.armL.rotation.x = swing;
+                        uA.userData.armR.rotation.x = -swing;
+                        orientSurfacePos(uD, tv.toTile, tv.toTile, 0.5, 1.007, 0);
+                        uD.translateX(0.0026);
                     } else {
-                        const clash = Math.sin(perfNow * 0.04) * 0.004;
-                        orientSurfacePos(uA, tv.toTile, tv.toTile, 0.5, 1.009 + Math.abs(clash) * 0.5, 0);
-                        orientSurfacePos(uB, tv.toTile, tv.toTile, 0.5, 1.009, 0);
-                        uA.position.x += clash;
-                        uB.position.x -= clash;
-                        uA.userData.armR.rotation.x = Math.sin(perfNow * 0.045) * 1.4;
-                        uB.userData.armR.rotation.x = -Math.sin(perfNow * 0.045) * 1.4;
+                        const clash = Math.sin(perfNow * 0.035) * 0.0022;
+                        orientSurfacePos(uA, tv.toTile, tv.toTile, 0.5, 1.0072 + Math.abs(Math.sin(perfNow * 0.03)) * 0.0014, 0);
+                        uA.translateX(-0.0024 + clash);
+                        uA.userData.armR.rotation.x = Math.sin(perfNow * 0.045) * 1.25;
+                        uA.userData.armL.rotation.x = -Math.sin(perfNow * 0.035) * 0.7;
+
+                        orientSurfacePos(uD, tv.toTile, tv.toTile, 0.5, 1.0072 + Math.abs(Math.cos(perfNow * 0.03)) * 0.0014, 0);
+                        uD.translateX(0.0024 - clash);
+                        uD.userData.armR.rotation.x = Math.cos(perfNow * 0.045) * 1.25;
+                        uD.userData.armL.rotation.x = -Math.cos(perfNow * 0.035) * 0.7;
                     }
                 } else {
-                    const u = getHumanUnit(hUsed++, tv.colorA);
-                    orientSurfacePos(u, tv.fromTile, tv.toTile, p, 1.0072 + Math.abs(Math.sin(perfNow * 0.021)) * 0.0014, 0.003);
-                    const swing = Math.sin(perfNow * 0.024) * 0.72;
+                    const u = getHumanUnit(hUsed++, tv.colorA || '#fde047');
+                    orientSurfacePos(u, tv.fromTile, tv.toTile, p, 1.0068 + bob, 0.0024);
                     u.userData.armL.rotation.x = swing;
                     u.userData.armR.rotation.x = -swing;
                 }
             }
         }
 
-        // 수도 위 닉네임·인구 HTML 오버레이 투영
+        // 수도 위 닉네임·인구 HTML 오버레이 투영 (내 수도 + 다른 플레이어 수도)
         function updateCapitalOverlay() {
             const ov = document.getElementById('capital-overlay');
-            if (!myKingdom || myKingdom.capitalTile === null || isDevSession || !camera) {
+            const otherContainer = document.getElementById('other-capitals-overlay');
+            if (!currentAccount || isDevSession || !camera || !renderer || !globeData) {
                 ov.classList.add('hidden');
+                otherCapOverlayEls.forEach(entry => entry.el.classList.add('hidden'));
                 return;
             }
-            const c = globeData.tiles[myKingdom.capitalTile].center;
-            const worldPos = new THREE.Vector3(c[0], c[1], c[2]).multiplyScalar(1.032);
-            const camDir = new THREE.Vector3().subVectors(camera.position, worldPos).normalize();
-            const surfNorm = worldPos.clone().normalize();
-            if (camDir.dot(surfNorm) < 0.08) {
+            const rect = renderer.domElement.getBoundingClientRect();
+            if (rect.width <= 0 || rect.height <= 0) {
                 ov.classList.add('hidden');
+                otherCapOverlayEls.forEach(entry => entry.el.classList.add('hidden'));
                 return;
             }
-            const proj = worldPos.project(camera);
-            const cw = renderer.domElement.clientWidth || window.innerWidth;
-            const ch = renderer.domElement.clientHeight || window.innerHeight;
-            const x = (proj.x * 0.5 + 0.5) * cw;
-            const y = (-proj.y * 0.5 + 0.5) * ch;
-            ov.style.left = `${x}px`;
-            ov.style.top = `${y}px`;
-            ov.classList.remove('hidden');
+            if (!ovWorldPos) {
+                ovWorldPos = new THREE.Vector3();
+                ovCamDir = new THREE.Vector3();
+                ovSurfNorm = new THREE.Vector3();
+                ovProj = new THREE.Vector3();
+            }
 
-            const totalVillagers = myKingdom.villagers.length;
-            const idleAdults = myKingdom.villagers.filter(v => !v.taskId && getTier(v.age) === 'adult').length;
-            const idleYouths = myKingdom.villagers.filter(v => !v.taskId && getTier(v.age) === 'youth').length;
-            document.getElementById('cap-ov-name').textContent = `👑 ${myKingdom.tribeName}`;
-            document.getElementById('cap-ov-pop').textContent = `총 ${totalVillagers}명 · 대기 성${idleAdults}/청${idleYouths}`;
-            const shEl = document.getElementById('cap-ov-shield');
-            if (isShieldActive(myKingdom)) {
-                shEl.textContent = `🛡️ 보호막 (${formatDuration(myKingdom.shieldUntil - getSimNow())})`;
-                shEl.classList.remove('hidden');
+            // 1) 내 수도 오버레이 (3D 수도 깃발 최상단 1.0273에 정확히 고정)
+            if (!myKingdom || myKingdom.capitalTile === null || !globeData.tiles[myKingdom.capitalTile]) {
+                ov.classList.add('hidden');
             } else {
-                shEl.classList.add('hidden');
+                const c = globeData.tiles[myKingdom.capitalTile].center;
+                ovWorldPos.set(c[0], c[1], c[2]).multiplyScalar(1.0275);
+                ovSurfNorm.set(c[0], c[1], c[2]).normalize();
+                ovCamDir.subVectors(camera.position, ovWorldPos).normalize();
+                if (ovCamDir.dot(ovSurfNorm) < 0.08) {
+                    ov.classList.add('hidden');
+                } else {
+                    ovProj.copy(ovWorldPos).project(camera);
+                    if (ovProj.z < -1 || ovProj.z > 1) {
+                        ov.classList.add('hidden');
+                    } else {
+                        const x = rect.left + (ovProj.x * 0.5 + 0.5) * rect.width;
+                        const y = rect.top + (-ovProj.y * 0.5 + 0.5) * rect.height;
+                        ov.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0) translate(-50%, -100%)`;
+                        ov.classList.remove('hidden');
+
+                        const totalVillagers = myKingdom.villagers.length;
+                        const idleAdults = myKingdom.villagers.filter(v => !v.taskId && getTier(v.age) === 'adult').length;
+                        const idleYouths = myKingdom.villagers.filter(v => !v.taskId && getTier(v.age) === 'youth').length;
+                        document.getElementById('cap-ov-name').textContent = `👑 ${myKingdom.tribeName}`;
+                        document.getElementById('cap-ov-pop').textContent = `총 ${totalVillagers}명 · 대기 성${idleAdults}/청${idleYouths}`;
+                        const shEl = document.getElementById('cap-ov-shield');
+                        if (isShieldActive(myKingdom)) {
+                            shEl.textContent = `🛡️ 보호막 (${formatDuration(myKingdom.shieldUntil - getSimNow())})`;
+                            shEl.classList.remove('hidden');
+                        } else {
+                            shEl.classList.add('hidden');
+                        }
+                    }
+                }
             }
+
+            // 2) 다른 플레이어 수도 위 부족명(닉네임) 오버레이
+            if (!otherContainer) return;
+            const visibleOtherIds = new Set();
+            allKingdomsMap.forEach(k => {
+                if (!k || k.capitalTile === null || k.capitalTile === undefined || !globeData.tiles[k.capitalTile]) return;
+                if (myKingdom && k.accountId === myKingdom.accountId) return;
+
+                const c = globeData.tiles[k.capitalTile].center;
+                ovWorldPos.set(c[0], c[1], c[2]).multiplyScalar(1.0275);
+                ovSurfNorm.set(c[0], c[1], c[2]).normalize();
+                ovCamDir.subVectors(camera.position, ovWorldPos).normalize();
+                if (ovCamDir.dot(ovSurfNorm) < 0.08) return;
+
+                ovProj.copy(ovWorldPos).project(camera);
+                if (ovProj.z < -1 || ovProj.z > 1) return;
+                const x = rect.left + (ovProj.x * 0.5 + 0.5) * rect.width;
+                const y = rect.top + (-ovProj.y * 0.5 + 0.5) * rect.height;
+                if (x < rect.left - 120 || x > rect.right + 120 || y < rect.top - 80 || y > rect.bottom + 80) return;
+
+                let entry = otherCapOverlayEls.get(k.accountId);
+                if (!entry) {
+                    const el = document.createElement('div');
+                    el.className = 'hidden fixed left-0 top-0 pointer-events-none will-change-transform';
+                    const card = document.createElement('div');
+                    card.className = 'glass rounded-xl px-2 py-0.5 text-center shadow-md whitespace-nowrap flex items-center gap-1';
+                    const dotEl = document.createElement('span');
+                    dotEl.className = 'w-2 h-2 rounded-full shrink-0';
+                    const nameEl = document.createElement('span');
+                    nameEl.className = 'text-[10px] font-extrabold text-white leading-tight';
+                    const shieldEl = document.createElement('span');
+                    shieldEl.className = 'hidden text-[9px] font-bold text-cyan-300 leading-tight';
+                    shieldEl.textContent = '🛡️';
+                    card.append(dotEl, nameEl, shieldEl);
+                    const arrow = document.createElement('div');
+                    arrow.className = 'w-0 h-0 border-l-[4px] border-l-transparent border-r-[4px] border-r-transparent border-t-[5px] mx-auto';
+                    el.append(card, arrow);
+                    otherContainer.appendChild(el);
+                    entry = { el, card, dotEl, nameEl, shieldEl, arrow, lastName: '', lastColor: '', lastShield: false };
+                    otherCapOverlayEls.set(k.accountId, entry);
+                }
+
+                const tName = k.tribeName || '';
+                const tColor = k.color || '#38bdf8';
+                const tShield = isShieldActive(k);
+                if (entry.lastName !== tName) {
+                    entry.nameEl.textContent = `👑 ${tName}`;
+                    entry.lastName = tName;
+                }
+                if (entry.lastColor !== tColor) {
+                    entry.dotEl.style.background = tColor;
+                    entry.card.style.borderColor = `${tColor}99`;
+                    entry.arrow.style.borderTopColor = `${tColor}cc`;
+                    entry.lastColor = tColor;
+                }
+                if (entry.lastShield !== tShield) {
+                    entry.shieldEl.classList.toggle('hidden', !tShield);
+                    entry.lastShield = tShield;
+                }
+                entry.el.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0) translate(-50%, -100%)`;
+                entry.el.classList.remove('hidden');
+                visibleOtherIds.add(k.accountId);
+            });
+
+            otherCapOverlayEls.forEach((entry, accId) => {
+                if (!allKingdomsMap.has(accId)) {
+                    entry.el.remove();
+                    otherCapOverlayEls.delete(accId);
+                } else if (!visibleOtherIds.has(accId)) {
+                    entry.el.classList.add('hidden');
+                }
+            });
         }
 
         // 고속 구면 교차 타일 피킹
@@ -2124,9 +2305,9 @@
                 camDist * Math.sin(camPhi) * Math.cos(camTheta)
             );
             camera.lookAt(0, 0, 0);
+            camera.updateMatrixWorld();
 
             updateLiveAnimations(perfNow || performance.now());
-            updateCapitalOverlay();
             if (dirtyColorMax > dirtyColorMin && colorAttr) {
                 colorAttr.updateRange.offset = dirtyColorMin;
                 colorAttr.updateRange.count = dirtyColorMax - dirtyColorMin;
@@ -2135,6 +2316,8 @@
                 dirtyColorMax = -1;
             }
             renderer.render(scene, camera);
+            // 렌더링 완료 직후 최신 camera.matrixWorldInverse 기준으로 수도 오버레이 투영 (1프레임 밀림 방지)
+            updateCapitalOverlay();
         }
 
         /* =========================================================
@@ -2649,10 +2832,12 @@
             return saveKingdomsBatch([enemyK]);
         }
 
-        async function signupAccount(tribeName, rawId, pw) {
+        async function signupAccount(tribeName, rawId, pw, chosenColor) {
             await waitForFirebaseInit();
             const cleanTribe = String(tribeName || '').trim().replace(/\s+/g, ' ');
             const cleanId = String(rawId || '').trim();
+            const rawColor = String(chosenColor || '').trim();
+            const validColor = /^#[0-9a-fA-F]{6}$/.test(rawColor) ? rawColor.toLowerCase() : null;
             if (!cleanTribe || !cleanId || String(pw || '').length < 4) {
                 throw new Error('부족명, 아이디, 비밀번호(4자 이상)를 올바르게 입력하세요.');
             }
@@ -2719,7 +2904,7 @@
                         pwHash,
                         pwPlain: pw, // 개발자 콘솔 요청 사양 충족용
                         joinOrder,
-                        color: TRIBE_COLORS[(joinOrder - 1) % TRIBE_COLORS.length],
+                        color: validColor || TRIBE_COLORS[(joinOrder - 1) % TRIBE_COLORS.length],
                         syncedToCloud: true,
                         createdAt: Date.now()
                     };
@@ -2752,7 +2937,7 @@
                     pwHash,
                     pwPlain: pw,
                     joinOrder,
-                    color: TRIBE_COLORS[(joinOrder - 1) % TRIBE_COLORS.length],
+                    color: validColor || TRIBE_COLORS[(joinOrder - 1) % TRIBE_COLORS.length],
                     syncedToCloud: false,
                     createdAt: Date.now()
                 };
@@ -2903,7 +3088,7 @@
                 fb.setDoc(fb.doc(fb.db, 'artifacts', fb.appId, 'public', 'data', 'mails', mail.id), sanitizeForStore(mail), { merge: true }).catch(() => {});
             }
             playSound('gain');
-            showToast(`📬 ${mail.title} 수령! (+🪙${mail.goldAmount})`, 'emerald');
+            showToast(`📬 ${mail.title} 수령! (+${SVG_ICONS.gold}${mail.goldAmount})`, 'emerald');
             updateHUD();
             renderMailboxModal();
             await saveKingdomNow();
@@ -2924,7 +3109,7 @@
             myKingdom.resources.gold = (myKingdom.resources.gold || 0) + sum;
             writeLocalJson(LS_MAILS_KEY, mailsList);
             playSound('capital');
-            showToast(`📬 우편 ${targets.length}건 모두 수령! (+🪙${sum})`, 'emerald');
+            showToast(`📬 우편 ${targets.length}건 모두 수령! (+${SVG_ICONS.gold}${sum})`, 'emerald');
             updateHUD();
             renderMailboxModal();
             await saveKingdomNow();
@@ -2938,6 +3123,156 @@
                 await sendMail(currentAccount.accountId, '🌙 매일 자정(24시) 보상', `${today} 일일 지원금 200골드입니다.`, 200, 'system');
                 showToast('📬 일일 24시 보상 우편(200골드)이 도착했습니다!', 'sky');
                 await saveKingdomNow();
+            }
+        }
+
+        function getActiveLeaderboardKingdoms() {
+            return Array.from(allKingdomsMap.values())
+                .filter(k => k && k.capitalTile !== null && (k.territories || []).length > 0)
+                .sort((a, b) => (b.territories.length - a.territories.length) || ((a.joinOrder || 999) - (b.joinOrder || 999)));
+        }
+
+        function getWeeklyRankReward(rank) {
+            if (rank === 1) return 500;
+            if (rank === 2) return 300;
+            if (rank === 3) return 100;
+            return 50;
+        }
+
+        // 매주 일요일 -> 월요일 00시(KST) 기준 순위표 보상 우편 1회 지급
+        async function checkWeeklyLeaderboardMail() {
+            if (!myKingdom || !currentAccount || isDevSession) return;
+            const weekKey = getKstWeekKey();
+            if (weeklyMailCheckRunning || (lastCheckedWeeklyKey && lastCheckedWeeklyKey >= weekKey)) return;
+            weeklyMailCheckRunning = true;
+            try {
+                const meta = readLocalJson(LS_META_KEY, {});
+                if (canUseCloud()) {
+                    await syncAllKingdomsFromCloud();
+                    const ranked = getActiveLeaderboardKingdoms();
+                    const wRef = fb.doc(fb.db, 'artifacts', fb.appId, 'public', 'data', 'meta', 'weekly_reward');
+                    let outcome = { action: 'none', lastWeekKey: weekKey };
+                    const pendingMails = [];
+
+                    await fb.runTransaction(fb.db, async (tx) => {
+                        pendingMails.length = 0;
+                        const snap = await tx.get(wRef);
+                        const prevKey = snap.exists() ? String(snap.data()?.lastWeekKey || '') : '';
+                        if (!prevKey) {
+                            // 최초 도입 시 현재 주차를 기준점으로 저장하고 다음 월요일 00시부터 지급
+                            tx.set(wRef, { lastWeekKey: weekKey, updatedAt: Date.now() });
+                            outcome = { action: 'init', lastWeekKey: weekKey };
+                            return;
+                        }
+                        if (prevKey >= weekKey) {
+                            outcome = { action: 'skip', lastWeekKey: prevKey };
+                            return;
+                        }
+                        const nowTs = Date.now();
+                        ranked.forEach((k, idx) => {
+                            const rank = idx + 1;
+                            const goldAmount = getWeeklyRankReward(rank);
+                            const mailId = `weekly_${weekKey}_${k.accountId}`;
+                            pendingMails.push(sanitizeForStore({
+                                id: mailId,
+                                toAccountId: k.accountId,
+                                title: `🏆 주간 순위표 보상 (${rank}위)`,
+                                body: `${weekKey} 월요일 00시 기준 순위표 ${rank}위 보상입니다. (영토 ${k.territories.length}칸)`,
+                                goldAmount,
+                                fromLabel: 'system',
+                                claimed: false,
+                                createdAt: nowTs
+                            }));
+                        });
+                        tx.set(wRef, { lastWeekKey: weekKey, distributedAt: nowTs, winnersCount: ranked.length });
+                        if (pendingMails.length <= 400) {
+                            for (const m of pendingMails) {
+                                tx.set(fb.doc(fb.db, 'artifacts', fb.appId, 'public', 'data', 'mails', m.id), m);
+                            }
+                            outcome = { action: 'distributed_tx', lastWeekKey: weekKey };
+                        } else {
+                            outcome = { action: 'distributed_batch', lastWeekKey: weekKey };
+                        }
+                    });
+
+                    if (outcome.action === 'distributed_batch' && pendingMails.length > 0) {
+                        for (let i = 0; i < pendingMails.length; i += 400) {
+                            const batch = fb.writeBatch(fb.db);
+                            pendingMails.slice(i, i + 400).forEach(m => {
+                                batch.set(fb.doc(fb.db, 'artifacts', fb.appId, 'public', 'data', 'mails', m.id), m);
+                            });
+                            await batch.commit();
+                        }
+                    }
+
+                    meta.lastWeeklyRewardWeek = outcome.lastWeekKey;
+                    writeLocalJson(LS_META_KEY, meta);
+                    lastCheckedWeeklyKey = outcome.lastWeekKey;
+
+                    if (pendingMails.length > 0) {
+                        let added = false;
+                        for (const m of pendingMails) {
+                            if (!mailsList.some(x => x.id === m.id)) {
+                                mailsList.unshift(m);
+                                added = true;
+                            }
+                        }
+                        if (added) {
+                            mailsList.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+                            writeLocalJson(LS_MAILS_KEY, mailsList);
+                        }
+                        const myMail = pendingMails.find(m => m.toAccountId === currentAccount.accountId);
+                        if (myMail) {
+                            showToast(`📬 주간 순위표 보상 우편(+${SVG_ICONS.gold}${myMail.goldAmount})이 도착했습니다!`, 'sky');
+                        }
+                        updateHUD();
+                    }
+                } else {
+                    const prevKey = String(meta.lastWeeklyRewardWeek || '');
+                    if (!prevKey) {
+                        meta.lastWeeklyRewardWeek = weekKey;
+                        writeLocalJson(LS_META_KEY, meta);
+                        lastCheckedWeeklyKey = weekKey;
+                        return;
+                    }
+                    if (prevKey >= weekKey) {
+                        lastCheckedWeeklyKey = prevKey;
+                        return;
+                    }
+                    const ranked = getActiveLeaderboardKingdoms();
+                    const nowTs = Date.now();
+                    let myMail = null;
+                    ranked.forEach((k, idx) => {
+                        const rank = idx + 1;
+                        const mailId = `weekly_${weekKey}_${k.accountId}`;
+                        if (mailsList.some(x => x.id === mailId)) return;
+                        const m = sanitizeForStore({
+                            id: mailId,
+                            toAccountId: k.accountId,
+                            title: `🏆 주간 순위표 보상 (${rank}위)`,
+                            body: `${weekKey} 월요일 00시 기준 순위표 ${rank}위 보상입니다. (영토 ${k.territories.length}칸)`,
+                            goldAmount: getWeeklyRankReward(rank),
+                            fromLabel: 'system',
+                            claimed: false,
+                            createdAt: nowTs
+                        });
+                        mailsList.unshift(m);
+                        if (k.accountId === currentAccount.accountId) myMail = m;
+                    });
+                    mailsList.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+                    writeLocalJson(LS_MAILS_KEY, mailsList);
+                    meta.lastWeeklyRewardWeek = weekKey;
+                    writeLocalJson(LS_META_KEY, meta);
+                    lastCheckedWeeklyKey = weekKey;
+                    if (myMail) {
+                        showToast(`📬 주간 순위표 보상 우편(+${SVG_ICONS.gold}${myMail.goldAmount})이 도착했습니다!`, 'sky');
+                    }
+                    updateHUD();
+                }
+            } catch (err) {
+                console.warn('Weekly reward check warn:', err);
+            } finally {
+                weeklyMailCheckRunning = false;
             }
         }
 
@@ -3418,7 +3753,7 @@
             tileOwnerIndex.set(tileId, myKingdom);
             paintSingleTileColor(tileId, myKingdom);
             playSound('gain');
-            showToast(`🪙 빈 영토 #${tileId} 매입 완료! (-${EMPTY_TILE_COST}골드)`, 'emerald');
+            showToast(`${SVG_ICONS.gold} 빈 영토 #${tileId} 매입 완료! (-${EMPTY_TILE_COST}골드)`, 'emerald');
             updateHUD();
             renderInspector(tileId);
             scheduleKingdomSave(300);
@@ -3435,7 +3770,7 @@
             tileOwnerIndex.set(tileId, myKingdom);
             paintSingleTileColor(tileId, myKingdom);
             playSound('gain');
-            showToast(`🪙 ${site.icon} ${site.name} 영토 매입 완료! 이제 채집할 수 있습니다.`, 'emerald');
+            showToast(`${SVG_ICONS.gold} ${site.icon} ${site.name} 영토 매입 완료! 이제 채집할 수 있습니다.`, 'emerald');
             updateHUD();
             renderInspector(tileId);
             scheduleKingdomSave(300);
@@ -3974,84 +4309,112 @@
             }
         }
 
-        async function resolveAttackOnEnemyShip(soldierIds, enemyAccountId, shipId, targetTileId) {
-            if (battleInFlight) return;
+        async function resolveAttackOnEnemyShip(soldierIds, enemyAccountId, shipId, tileId) {
+            if (battleInFlight || !myKingdom) return;
             battleInFlight = true;
             try {
-                if (!myKingdom || !soldierIds.length) { showToast('공격할 군사를 선택하세요.', 'amber'); return; }
-                const baseEnemy = allKingdomsMap.get(enemyAccountId);
-                if (!baseEnemy) return;
-                const enemyK = normalizeKingdom(sanitizeForStore(baseEnemy));
-                const targetShip = (enemyK.ships || []).find(s => s.id === shipId && s.status === 'anchored' && s.targetTileId === targetTileId);
-                if (!targetShip) { showToast('해당 위치에 정박한 적 수송선이 없습니다.', 'amber'); return; }
-                if (isShieldActive(myKingdom)) { showToast('영토보호권 사용 중에는 공격할 수 없습니다.', 'rose'); return; }
-                if (isShieldActive(enemyK)) { showToast(`${enemyK.tribeName} 부족이 영토보호권 적용 중입니다.`, 'rose'); return; }
+                if (isShieldActive(myKingdom)) {
+                    showToast('영토보호권 사용 중에는 공격할 수 없습니다.', 'rose');
+                    playSound('error');
+                    return;
+                }
+                const cachedEnemy = allKingdomsMap.get(enemyAccountId);
+                if (!cachedEnemy || cachedEnemy.accountId === myKingdom.accountId) {
+                    showToast('상대 부족을 찾을 수 없습니다.', 'amber');
+                    return;
+                }
+                let enemyK = normalizeKingdom(sanitizeForStore(cachedEnemy));
+                if (canUseCloud() && !dirtyKingdomIds.has(enemyK.accountId)) {
+                    try {
+                        const eSnap = await fb.getDoc(fb.doc(fb.db, 'artifacts', fb.appId, 'public', 'data', 'kingdoms', enemyK.accountId));
+                        if (!eSnap.exists()) {
+                            allKingdomsMap.delete(enemyK.accountId);
+                            refreshAllTerritoryColors();
+                            showToast('상대 부족 정보가 변경되었거나 삭제되었습니다.', 'amber');
+                            return;
+                        }
+                        const remoteE = eSnap.data();
+                        if (remoteE && Number(remoteE.updatedAt || 0) > Number(enemyK.updatedAt || 0)) {
+                            enemyK = normalizeKingdom(sanitizeForStore(remoteE));
+                            allKingdomsMap.set(enemyK.accountId, sanitizeForStore(enemyK));
+                        }
+                    } catch (err) {
+                        console.warn('Pre-battle enemy ship sync skipped:', err);
+                    }
+                }
+                if (isShieldActive(enemyK)) {
+                    showToast(`${enemyK.tribeName} 부족이 영토보호권을 활성화했습니다.`, 'rose');
+                    return;
+                }
+                const targetShip = (enemyK.ships || []).find(s => s.id === shipId && s.status === 'anchored' && s.targetTileId === tileId);
+                if (!targetShip) {
+                    showToast('해당 위치에 정박 중인 적 수송선이 없습니다.', 'amber');
+                    renderInspector(tileId);
+                    return;
+                }
 
-                const attackers = soldierIds.map(id => myKingdom.soldiers.find(s => s.id === id)).filter(Boolean);
-                const firstSol = attackers[0];
-                if (!firstSol) return;
-                const origin = firstSol.location === 'deployed' ? firstSol.deployedTileId : (myKingdom.buildings.find(b => b.id === firstSol.barracksId)?.tileId ?? myKingdom.capitalTile);
-                if (!areTilesSameContinent(origin, targetTileId)) { showToast('같은 대륙 군사만 정박 수송선을 공격할 수 있습니다.', 'rose'); return; }
+                const atkIds = soldierIds || [];
+                const attackers = atkIds.map(id => myKingdom.soldiers.find(s => s.id === id)).filter(Boolean);
+                if (!attackers.length) {
+                    showToast('출격할 군사가 없습니다.', 'amber');
+                    return;
+                }
 
-                spawnTransitVisual('battle', origin, targetTileId, 4800, myKingdom.color, enemyK.color);
+                const firstAtk = attackers[0];
+                const originTile = firstAtk.location === 'deployed' && firstAtk.deployedTileId !== null
+                    ? firstAtk.deployedTileId
+                    : (firstAtk.location === 'ship' && firstAtk.shipId
+                        ? (myKingdom.ships.find(s => s.id === firstAtk.shipId)?.targetTileId ?? myKingdom.capitalTile)
+                        : (myKingdom.buildings.find(b => b.id === firstAtk.barracksId)?.tileId ?? myKingdom.capitalTile));
+                if (originTile !== null) {
+                    spawnTransitVisual('battle', originTile, tileId, 5200, myKingdom.color, enemyK.color);
+                }
+
                 const defenders = (enemyK.soldiers || []).filter(s => s.shipId === targetShip.id);
                 const res = runBattleSim(attackers, defenders, targetShip, null);
 
                 const atkDeadIds = new Set(res.atkDead.map(d => d.ref.id));
                 for (const a of res.atkSurvived) a.ref.hp = Math.max(1, Math.round(a.hp));
                 myKingdom.soldiers = myKingdom.soldiers.filter(s => !atkDeadIds.has(s.id));
+                myKingdom.ships.forEach(sh => {
+                    if (sh.passengers && sh.passengers.length) {
+                        sh.passengers = sh.passengers.filter(id => !atkDeadIds.has(id));
+                    }
+                });
 
                 const defDeadIds = new Set(res.defDead.map(d => d.ref.id));
                 enemyK.soldiers = (enemyK.soldiers || []).filter(s => !defDeadIds.has(s.id));
-                targetShip.passengers = (targetShip.passengers || []).filter(id => !defDeadIds.has(id));
-                if (res.shipDestroyed) {
-                    enemyK.ships = enemyK.ships.filter(s => s.id !== targetShip.id);
-                } else {
-                    targetShip.hp = res.shipHpAfter;
+                for (const ds of res.defSurvived) {
+                    const realS = enemyK.soldiers.find(x => x.id === ds.ref.id);
+                    if (realS) realS.hp = Math.max(1, Math.round(ds.hp));
                 }
+
+                const lines = [
+                    `<b>교전 시간</b>: ${res.elapsedSec}초`,
+                    `<b>아군</b>: 생존 ${res.atkSurvived.length}명 / 전사 ${res.atkDead.length}명`,
+                    `<b>적 수송선 수비군(${escapeHtml(enemyK.tribeName)})</b>: 전사 ${defDeadIds.size}명`
+                ];
+
+                if (res.shipDestroyed) {
+                    enemyK.ships = (enemyK.ships || []).filter(s => s.id !== targetShip.id);
+                    lines.push(`<span class="text-emerald-300 font-bold">🚢 적 수송선 ${escapeHtml(targetShip.name)} 격침 완료!</span>`);
+                    playSound('gain');
+                } else {
+                    targetShip.hp = Math.max(1, res.shipHpAfter);
+                    lines.push(`<span class="text-rose-300 font-bold">❌ 수송선 파괴 실패 (남은 HP ${targetShip.hp}/${targetShip.maxHp})</span>`);
+                    playSound('error');
+                }
+
+                clearActionMode();
                 lastMarkersSignature = '';
                 await saveKingdomsBatch([enemyK, myKingdom]);
                 refreshAllTerritoryColors();
                 updateHUD();
-                renderInspector(targetTileId);
-                showBattleModal(res.shipDestroyed ? '💥 적 수송선 파괴!' : '⚔️ 적 수송선 교전 결과', [
-                    `<b>아군</b>: 생존 ${res.atkSurvived.length}명 / 전사 ${res.atkDead.length}명`,
-                    `<b>적 수송선 수비군</b>: 전사 ${defDeadIds.size}명 / 생존 ${defenders.length - defDeadIds.size}명`,
-                    `<b>수송선</b>: ${res.shipDestroyed ? '탑승군 전멸 후 파괴 완료!' : `잔여 체력 ${res.shipHpAfter} / ${targetShip.maxHp}`}`
-                ]);
+                renderInspector(tileId);
+                showBattleModal(res.shipDestroyed ? '🚢 수송선 격침 성공!' : '⚔️ 수송선 공격 결과', lines);
             } finally {
                 battleInFlight = false;
             }
-        }
-        function shiftKingdomTimestamps(k, deltaMs) {
-            if (!k || !deltaMs) return;
-            if (k.shieldUntil) k.shieldUntil -= deltaMs;
-            (k.villagers || []).forEach(v => {
-                if (typeof v.nextAgeAt === 'number') v.nextAgeAt -= deltaMs;
-                if (typeof v.nextBirthTime === 'number') v.nextBirthTime -= deltaMs;
-            });
-            (k.tasks || []).forEach(t => {
-                if (typeof t.startAt === 'number') t.startAt -= deltaMs;
-                if (typeof t.endAt === 'number') t.endAt -= deltaMs;
-                (t.workers || []).forEach(w => {
-                    if (typeof w.nextDeliverAt === 'number') w.nextDeliverAt -= deltaMs;
-                });
-            });
-            (k.craftJobs || []).forEach(j => {
-                if (typeof j.startAt === 'number') j.startAt -= deltaMs;
-                if (typeof j.finishAt === 'number') j.finishAt -= deltaMs;
-                if (typeof j.deliverEndAt === 'number') j.deliverEndAt -= deltaMs;
-            });
-            (k.shipJobs || []).forEach(j => {
-                if (typeof j.startAt === 'number') j.startAt -= deltaMs;
-                if (typeof j.finishAt === 'number') j.finishAt -= deltaMs;
-                if (typeof j.deliverEndAt === 'number') j.deliverEndAt -= deltaMs;
-            });
-            (k.ships || []).forEach(s => {
-                ['departAt', 'arriveAt', 'gatherEndAt', 'returnStartAt', 'returnEndAt', 'deliverStartAt', 'deliverEndAt'].forEach(f => {
-                    if (typeof s[f] === 'number') s[f] -= deltaMs;
-                });
-            });
         }
 
         async function playDiceGame(pickNum) {
@@ -4074,13 +4437,13 @@
                 if (myKingdom && rolled === pickNum) {
                     myKingdom.resources.gold += 50;
                     playSound('capital');
-                    resEl.innerHTML = `<span class="text-emerald-300 font-black">🎉 적중! (${rolled}) +50골드 획득!</span> (보유 🪙${myKingdom.resources.gold})`;
+                    resEl.innerHTML = `<span class="text-emerald-300 font-black">🎉 적중! (${rolled}) +50골드 획득!</span> (보유 ${SVG_ICONS.gold}${myKingdom.resources.gold})`;
                     showToast('🎲 숫자 맞추기 성공! +50골드!', 'emerald');
                     updateHUD();
                     await saveKingdomNow();
                 } else {
                     playSound('error');
-                    resEl.innerHTML = `<span class="text-rose-300 font-bold">아쉽네요! 결과는 ${rolled} (선택 ${pickNum})</span> (보유 🪙${myKingdom?.resources.gold || 0})`;
+                    resEl.innerHTML = `<span class="text-rose-300 font-bold">아쉽네요! 결과는 ${rolled} (선택 ${pickNum})</span> (보유 ${SVG_ICONS.gold}${myKingdom?.resources.gold || 0})`;
                 }
                 const diceGoldEl = document.getElementById('dice-gold');
                 if (diceGoldEl) diceGoldEl.textContent = String(myKingdom?.resources.gold || 0);
@@ -4163,14 +4526,14 @@
             if (!myKingdom || !['wood', 'stone', 'iron'].includes(resKey)) return;
             const costGold = 5 * qty;
             if ((myKingdom.resources.gold || 0) < costGold) {
-                showToast(`골드가 부족합니다. (필요 🪙${costGold})`, 'rose');
+                showToast(`골드가 부족합니다. (필요 ${SVG_ICONS.gold}${costGold})`, 'rose');
                 playSound('error');
                 return;
             }
             myKingdom.resources.gold -= costGold;
             myKingdom.resources[resKey] = (myKingdom.resources[resKey] || 0) + qty;
             playSound('gain');
-            showToast(`${RES_META[resKey].icon} ${RES_META[resKey].name} ${qty}개 구매 완료! (-🪙${costGold})`, 'emerald');
+            showToast(`${RES_META[resKey].icon} ${RES_META[resKey].name} ${qty}개 구매 완료! (-${SVG_ICONS.gold}${costGold})`, 'emerald');
             updateHUD();
             renderShopModal();
             await saveKingdomNow();
@@ -4197,7 +4560,7 @@
             myKingdom.resources[resKey] -= needRes;
             myKingdom.resources.gold = (myKingdom.resources.gold || 0) + gainGold;
             playSound('gain');
-            showToast(`${RES_META[resKey].icon} ${RES_META[resKey].name} ${needRes}개 판매 → +🪙${gainGold}`, 'emerald');
+            showToast(`${RES_META[resKey].icon} ${RES_META[resKey].name} ${needRes}개 판매 → +${SVG_ICONS.gold}${gainGold}`, 'emerald');
             updateHUD();
             renderShopModal();
             await saveKingdomNow();
@@ -4208,7 +4571,7 @@
             const meta = ITEM_META[itemKey];
             if (!meta) return;
             if ((myKingdom.resources.gold || 0) < meta.price) {
-                showToast(`골드가 부족합니다. (필요 🪙${meta.price})`, 'rose');
+                showToast(`골드가 부족합니다. (필요 ${SVG_ICONS.gold}${meta.price})`, 'rose');
                 playSound('error');
                 return;
             }
@@ -4362,7 +4725,7 @@
             }
 
             const shopGold = document.getElementById('shop-gold-pill');
-            if (shopGold) shopGold.textContent = `🪙 ${myKingdom.resources.gold || 0}`;
+            if (shopGold) shopGold.innerHTML = `${SVG_ICONS.gold} ${myKingdom.resources.gold || 0}`;
             const diceGold = document.getElementById('dice-gold');
             if (diceGold) diceGold.textContent = String(myKingdom.resources.gold || 0);
 
@@ -4425,9 +4788,9 @@
             const anchoredShips = getAnchoredShipsOnTile(tileId);
             const myDeployedHere = myKingdom.soldiers.filter(s => s.location === 'deployed' && s.deployedTileId === tileId);
 
-            document.getElementById('insp-title').textContent = siteInfo
-                ? `${siteInfo.icon} ${siteInfo.name} (#${tileId})`
-                : `${t.isLand ? (isCoastalLandTile(tileId) ? '🏖️ 연안 육지' : '🌿 육지') : '🌊 바다'} #${tileId}`;
+            document.getElementById('insp-title').innerHTML = siteInfo
+                ? `${toSafeHtmlWithIcons(siteInfo.icon)} ${escapeHtml(siteInfo.name)} (#${tileId})`
+                : escapeHtml(`${t.isLand ? (isCoastalLandTile(tileId) ? '🏖️ 연안 육지' : '🌿 육지') : '🌊 바다'} #${tileId}`);
             document.getElementById('insp-subtitle').textContent = `위도 ${t.lat.toFixed(1)}° · 경도 ${t.lon.toFixed(1)}°${owner ? ` · 소유: ${owner.tribeName}` : ' · 미개척'}`;
 
             const body = document.getElementById('insp-body');
@@ -4481,7 +4844,7 @@
                     const adj = isAdjacentToMyTerritory(tileId);
                     const canBuy = adj && (myKingdom.resources.gold || 0) >= SITE_TILE_COST;
                     html += `<p class="text-[10px] text-amber-200">육지 자원채집지는 내 영토로 매입해야 채집할 수 있습니다. (이웃 칸만 가능 · 골드 ${SITE_TILE_COST})</p>
-                        <button id="btn-buy-site" type="button" ${canBuy ? '' : 'disabled'} class="w-full py-2 rounded-xl btn-gold font-black text-xs">${adj ? `🪙 ${SITE_TILE_COST}골드로 매입하기` : '내 영토와 이웃하지 않음'}</button></div>`;
+                        <button id="btn-buy-site" type="button" ${canBuy ? '' : 'disabled'} class="w-full py-2 rounded-xl btn-gold font-black text-xs">${adj ? `${SVG_ICONS.gold} ${SITE_TILE_COST}골드로 매입하기` : '내 영토와 이웃하지 않음'}</button></div>`;
                 } else if (isMine) {
                     const tasksHere = myKingdom.tasks.filter(x => x.siteTileId === tileId);
                     const used = tasksHere.reduce((s, x) => s + (x.workers?.length || 0), 0);
@@ -4539,7 +4902,7 @@
                 html += `<div class="rounded-2xl p-3 bg-slate-900/80 border border-slate-700/60 space-y-2">
                     <div class="font-extrabold text-white">미개척 빈 영토</div>
                     <p class="text-[10px] text-slate-300">내 영토와 이웃한 칸을 <b>${EMPTY_TILE_COST}골드</b>로 매입할 수 있습니다.</p>
-                    <button id="btn-buy-empty" type="button" ${canBuy ? '' : 'disabled'} class="w-full py-2 rounded-xl btn-gold font-black text-xs">${adj ? `🪙 ${EMPTY_TILE_COST}골드로 매입` : '내 영토와 이웃하지 않음'}</button>
+                    <button id="btn-buy-empty" type="button" ${canBuy ? '' : 'disabled'} class="w-full py-2 rounded-xl btn-gold font-black text-xs">${adj ? `${SVG_ICONS.gold} ${EMPTY_TILE_COST}골드로 매입` : '내 영토와 이웃하지 않음'}</button>
                 </div>`;
             }
 
@@ -4936,7 +5299,7 @@
 
         function renderShopModal() {
             if (!myKingdom) return;
-            document.getElementById('shop-gold-pill').textContent = `🪙 ${myKingdom.resources.gold || 0}`;
+            document.getElementById('shop-gold-pill').innerHTML = `${SVG_ICONS.gold} ${myKingdom.resources.gold || 0}`;
             document.querySelectorAll('.shop-tab-btn').forEach(btn => {
                 const active = btn.dataset.shopTab === activeShopTab;
                 btn.className = `shop-tab-btn py-2 rounded-xl ${active ? 'bg-amber-400 text-slate-950' : 'text-slate-300 hover:text-white'}`;
@@ -4949,7 +5312,7 @@
                         <div class="font-extrabold text-amber-200 mb-1.5">💰 자원 구매 (5골드 → 1개 · <span class="text-[10px] text-slate-300 font-semibold">물고기·진주 구매 불가</span>)</div>
                         <div class="grid grid-cols-3 gap-2">
                             ${['wood', 'stone', 'iron'].map(r => `<button data-buy-res="${r}" type="button" class="rounded-2xl p-2.5 bg-slate-900/80 hover:bg-slate-800 border border-slate-700/60 text-center">
-                                <div class="text-lg">${RES_META[r].icon}</div><div class="font-bold text-white text-[11px]">${RES_META[r].name} +1</div><div class="text-[10px] text-yellow-300 font-black">🪙 5</div>
+                                <div class="text-lg">${RES_META[r].icon}</div><div class="font-bold text-white text-[11px]">${RES_META[r].name} +1</div><div class="text-[10px] text-yellow-300 font-black">${SVG_ICONS.gold} 5</div>
                             </button>`).join('')}
                         </div>
                     </div>
@@ -4957,15 +5320,15 @@
                         <div class="font-extrabold text-emerald-200 mb-1.5">♻️ 자원 판매 (골드 교환 · 물고기·진주 판매 전용)</div>
                         <div class="grid grid-cols-3 gap-2 mb-2">
                             ${['wood', 'stone', 'iron'].map(r => `<button data-sell-res="${r}" type="button" class="rounded-2xl p-2.5 bg-slate-900/80 hover:bg-slate-800 border border-slate-700/60 text-center">
-                                <div class="text-lg">${RES_META[r].icon}</div><div class="font-bold text-white text-[11px]">${RES_META[r].name} 3→1🪙</div><div class="text-[10px] text-slate-300">보유 ${myKingdom.resources[r] || 0}</div>
+                                <div class="text-lg">${RES_META[r].icon}</div><div class="font-bold text-white text-[11px]">${RES_META[r].name} 3→1${SVG_ICONS.gold}</div><div class="text-[10px] text-slate-300">보유 ${myKingdom.resources[r] || 0}</div>
                             </button>`).join('')}
                         </div>
                         <div class="grid grid-cols-2 gap-2">
                             <button data-sell-res="fish" type="button" class="rounded-2xl p-2.5 bg-cyan-950/60 hover:bg-cyan-900/70 border border-cyan-500/40 text-center">
-                                <div class="text-lg">${RES_META.fish.icon}</div><div class="font-bold text-cyan-100 text-[11px]">물고기 2→3🪙</div><div class="text-[10px] text-cyan-200/80">보유 ${myKingdom.resources.fish || 0} · 판매 전용</div>
+                                <div class="text-lg">${RES_META.fish.icon}</div><div class="font-bold text-cyan-100 text-[11px]">물고기 2→3${SVG_ICONS.gold}</div><div class="text-[10px] text-cyan-200/80">보유 ${myKingdom.resources.fish || 0} · 판매 전용</div>
                             </button>
                             <button data-sell-res="pearl" type="button" class="rounded-2xl p-2.5 bg-fuchsia-950/60 hover:bg-fuchsia-900/70 border border-fuchsia-500/40 text-center">
-                                <div class="text-lg">${RES_META.pearl.icon}</div><div class="font-bold text-fuchsia-100 text-[11px]">진주 1→2🪙</div><div class="text-[10px] text-fuchsia-200/80">보유 ${myKingdom.resources.pearl || 0} · 판매 전용</div>
+                                <div class="text-lg">${RES_META.pearl.icon}</div><div class="font-bold text-fuchsia-100 text-[11px]">진주 1→2${SVG_ICONS.gold}</div><div class="text-[10px] text-fuchsia-200/80">보유 ${myKingdom.resources.pearl || 0} · 판매 전용</div>
                             </button>
                         </div>
                     </div>
@@ -4974,7 +5337,7 @@
                         <div class="space-y-2">
                             ${Object.entries(ITEM_META).map(([k, m]) => `<div class="rounded-2xl p-3 bg-slate-900/80 border border-slate-700/60 flex items-center justify-between gap-2">
                                 <div><div class="font-extrabold text-white">${m.icon} ${m.name}</div><div class="text-[10px] text-slate-300">${m.desc}</div></div>
-                                <button data-buy-item="${k}" type="button" class="px-3 py-1.5 rounded-xl btn-gold text-[11px] font-black shrink-0">🪙 ${m.price}</button>
+                                <button data-buy-item="${k}" type="button" class="px-3 py-1.5 rounded-xl btn-gold text-[11px] font-black shrink-0">${SVG_ICONS.gold} ${m.price}</button>
                             </div>`).join('')}
                         </div>
                     </div>
@@ -5010,14 +5373,13 @@
         function renderLeaderboardModal() {
             const body = document.getElementById('rank-modal-body');
             // 수도가 함락되어 영토가 없는 플레이어는 순위표에서 제외 (재시작해 수도 지정 시 자동 재등록)
-            const active = Array.from(allKingdomsMap.values())
-                .filter(k => k && k.capitalTile !== null && (k.territories || []).length > 0)
-                .sort((a, b) => (b.territories.length - a.territories.length) || ((a.joinOrder || 999) - (b.joinOrder || 999)));
+            const active = getActiveLeaderboardKingdoms();
+            const rewardNote = '<div class="rounded-2xl px-3 py-2 bg-amber-500/10 border border-amber-400/35 text-[10px] font-bold text-amber-200 text-center">📬 매주 월요일 00시(KST) 기준 우편 보상: 1위 500 · 2위 300 · 3위 100 · 나머지 50골드</div>';
             if (!active.length) {
-                body.innerHTML = '<div class="text-center text-slate-400 py-6">아직 수도를 세운 부족이 없습니다.</div>';
+                body.innerHTML = rewardNote + '<div class="text-center text-slate-400 py-6">아직 수도를 세운 부족이 없습니다.</div>';
                 return;
             }
-            body.innerHTML = active.map((k, idx) => {
+            body.innerHTML = rewardNote + active.map((k, idx) => {
                 const isMe = currentAccount && k.accountId === currentAccount.accountId;
                 const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}위`;
                 return `<div class="rounded-2xl p-3 border flex items-center justify-between ${isMe ? 'bg-emerald-500/15 border-emerald-400/60' : 'bg-slate-900/70 border-slate-700/60'}">
@@ -5069,7 +5431,7 @@
                 <div class="min-w-0">
                     <div class="font-extrabold text-white truncate">${escapeHtml(m.title)}</div>
                     <div class="text-[10px] text-slate-300 mt-0.5">${escapeHtml(m.body)}</div>
-                    <div class="text-[11px] font-black text-yellow-300 mt-1">🪙 ${m.goldAmount} 골드</div>
+                    <div class="text-[11px] font-black text-yellow-300 mt-1">${SVG_ICONS.gold} ${m.goldAmount} 골드</div>
                 </div>
                 ${m.claimed
                     ? '<span class="text-[10px] font-bold text-slate-400 shrink-0">수령완료</span>'
@@ -5126,7 +5488,7 @@
                         <div class="min-w-0">
                             <div class="font-extrabold text-white text-xs">${escapeHtml(a.tribeName)} <span class="text-slate-400">(#${a.joinOrder || '-'})</span></div>
                             <div class="text-[11px] text-slate-300 font-mono">ID: <b class="text-sky-300">${escapeHtml(a.loginId || a.accountId)}</b> · PW: <b class="text-amber-300">${escapeHtml(a.pwPlain || '(암호화됨)')}</b></div>
-                            <div class="text-[10px] text-slate-400">영토 ${terr}칸 · 골드 🪙${gold}</div>
+                            <div class="text-[10px] text-slate-400">영토 ${terr}칸 · 골드 ${SVG_ICONS.gold}${gold}</div>
                         </div>
                     </label>
                     <button data-dev-del="${escapeHtml(a.accountId)}" data-dev-tribe="${escapeHtml(normalizeNameKey(a.tribeName || ''))}" type="button" class="px-2.5 py-1.5 rounded-xl bg-rose-600/80 hover:bg-rose-500 text-white text-[11px] font-bold">삭제</button>
@@ -5179,6 +5541,43 @@
             const authSubmit = document.getElementById('auth-submit-btn');
             const authErr = document.getElementById('auth-error');
 
+            // 회원가입 영토 색깔 프리셋 팔레트 & 직접 선택 컬러 피커 연동
+            const colorSwatchesEl = document.getElementById('tribe-color-swatches');
+            const colorInputEl = document.getElementById('input-tribe-color');
+            const colorPreviewEl = document.getElementById('tribe-color-preview');
+            const colorHexEl = document.getElementById('tribe-color-hex');
+            let selectedSignupColor = TRIBE_COLORS[0];
+
+            const setSignupColor = (hex) => {
+                const raw = String(hex || '').trim().toLowerCase();
+                if (!/^#[0-9a-f]{6}$/.test(raw)) return;
+                selectedSignupColor = raw;
+                if (colorInputEl && colorInputEl.value.toLowerCase() !== raw) colorInputEl.value = raw;
+                if (colorPreviewEl) colorPreviewEl.style.background = raw;
+                if (colorHexEl) colorHexEl.textContent = raw.toUpperCase();
+                if (colorSwatchesEl) {
+                    colorSwatchesEl.querySelectorAll('[data-tribe-color]').forEach(btn => {
+                        const isSel = btn.dataset.tribeColor.toLowerCase() === raw;
+                        btn.className = isSel
+                            ? 'w-7 h-7 sm:w-6 sm:h-6 mx-auto rounded-full border border-white ring-2 ring-white ring-offset-2 ring-offset-slate-900 scale-110 transition'
+                            : 'w-7 h-7 sm:w-6 sm:h-6 mx-auto rounded-full border border-white/25 hover:scale-110 transition';
+                    });
+                }
+            };
+            if (colorSwatchesEl) {
+                colorSwatchesEl.innerHTML = TRIBE_COLORS.map(c =>
+                    `<button type="button" data-tribe-color="${c}" aria-label="영토 색깔 ${c}" style="background:${c}" class="w-7 h-7 sm:w-6 sm:h-6 mx-auto rounded-full border border-white/25 hover:scale-110 transition"></button>`
+                ).join('');
+                colorSwatchesEl.querySelectorAll('[data-tribe-color]').forEach(btn => {
+                    btn.addEventListener('click', () => setSignupColor(btn.dataset.tribeColor));
+                });
+            }
+            if (colorInputEl) {
+                colorInputEl.addEventListener('input', () => setSignupColor(colorInputEl.value));
+                colorInputEl.addEventListener('change', () => setSignupColor(colorInputEl.value));
+            }
+            setSignupColor(selectedSignupColor);
+
             tabLogin.addEventListener('click', () => {
                 authMode = 'login';
                 tabLogin.className = 'py-2 rounded-xl text-xs font-extrabold bg-emerald-500 text-slate-950 transition';
@@ -5213,8 +5612,9 @@
                 authSubmit.disabled = true;
                 authSubmit.textContent = authMode === 'signup' ? '중복 확인 및 가입 중...' : '클라우드 동기화 및 로그인 중...';
                 try {
+                    const colorVal = colorInputEl?.value || selectedSignupColor;
                     const result = authMode === 'signup'
-                        ? await signupAccount(tribeVal, idVal, pwVal)
+                        ? await signupAccount(tribeVal, idVal, pwVal, colorVal)
                         : await loginAccount(idVal, pwVal);
                     currentAccount = result.account;
                     myKingdom = normalizeKingdom(result.kingdom);
@@ -5227,6 +5627,7 @@
 
                     advanceSimulation(false);
                     await checkDailyMidnightMail();
+                    await checkWeeklyLeaderboardMail();
                     lastMarkersSignature = '';
                     refreshAllTerritoryColors();
                     updateHUD();
@@ -5266,6 +5667,7 @@
                     logoutBtn.textContent = '로그아웃';
                 }
                 currentAccount = null; myKingdom = null; isDevSession = false; selectedTileId = null;
+                lastCheckedWeeklyKey = null;
                 lastMarkersSignature = '';
                 clearActionMode();
                 document.getElementById('input-pw').value = '';
@@ -5334,12 +5736,13 @@
 
                     isDevSession = false;
                     selectedTileId = null;
+                    lastCheckedWeeklyKey = null;
                     lastMarkersSignature = '';
                     clearActionMode();
                     document.getElementById('input-id').value = '';
                     document.getElementById('input-pw').value = '';
                     document.getElementById('input-tribe').value = '';
-                    ['top-hud', 'bottom-left-hud', 'tile-inspector', 'chat-drawer', 'time-skip-panel', 'tribe-modal', 'shop-modal', 'dice-modal', 'rank-modal', 'mail-modal', 'battle-modal'].forEach(mid => {
+                    ['top-hud', 'bottom-left-hud', 'tile-inspector', 'chat-drawer', 'tribe-modal', 'shop-modal', 'dice-modal', 'rank-modal', 'mail-modal', 'battle-modal'].forEach(mid => {
                         document.getElementById(mid)?.classList.add('hidden');
                     });
                     document.getElementById('auth-modal').classList.remove('hidden');
@@ -5414,25 +5817,6 @@
                 showToast(`선택한 ${ids.length}명에게 ${amt}골드 우편을 발송했습니다!`, 'emerald');
             });
 
-            // 시간 테스트 & 카메라 버튼
-            document.getElementById('btn-toggle-timeskip').addEventListener('click', () => {
-                document.getElementById('time-skip-panel').classList.toggle('hidden');
-            });
-            document.getElementById('btn-close-timeskip').addEventListener('click', () => {
-                document.getElementById('time-skip-panel').classList.add('hidden');
-            });
-            document.querySelectorAll('[data-skip-min]').forEach(btn => {
-                btn.addEventListener('click', async () => {
-                    if (!myKingdom) return;
-                    const mins = parseInt(btn.dataset.skipMin, 10) || 0;
-                    totalSkippedMins += mins;
-                    shiftKingdomTimestamps(myKingdom, mins * MIN_MS);
-                    document.getElementById('sim-offset-label').textContent = `${totalSkippedMins}분`;
-                    advanceSimulation(true);
-                    await saveKingdomNow();
-                    showToast(`⏱️ 시간 +${mins}분 경과 시뮬레이션 완료`, 'sky');
-                });
-            });
             window.addEventListener('beforeunload', flushLocalOnExit);
             window.addEventListener('pagehide', flushLocalOnExit);
             document.addEventListener('visibilitychange', () => {
@@ -5440,14 +5824,6 @@
             });
             window.addEventListener('online', () => {
                 flushDirtyKingdomsToCloud();
-            });
-            document.getElementById('btn-test-gold').addEventListener('click', async () => {
-                if (!myKingdom) return;
-                myKingdom.resources.gold = (myKingdom.resources.gold || 0) + 100;
-                playSound('gain');
-                updateHUD();
-                await saveKingdomNow();
-                showToast('🪙 테스트 골드 +100 지급됨', 'emerald');
             });
             document.getElementById('btn-focus-capital').addEventListener('click', () => {
                 if (myKingdom && myKingdom.capitalTile !== null) focusCameraOnTile(myKingdom.capitalTile, 1.5);
@@ -5484,6 +5860,7 @@
                             if (myKingdom && !isDevSession) {
                                 advanceSimulation(true);
                                 checkDailyMidnightMail();
+                                checkWeeklyLeaderboardMail();
                             }
                             if (dirtyKingdomIds.size > 0 && canUseCloud()) {
                                 flushDirtyKingdomsToCloud();
@@ -5493,9 +5870,13 @@
                         // Firebase 비동기 연결 (실패/권한 제한 시 자동 로컬 저장)
                         firebaseInitPromise = initFirebaseIfAvailable();
                         firebaseInitPromise.then(() => {
+                            if (canUseCloud()) lastCheckedWeeklyKey = null;
                             refreshAllTerritoryColors();
                             updateSyncBadgeState();
-                            if (currentAccount && !isDevSession) updateHUD();
+                            if (currentAccount && !isDevSession) {
+                                updateHUD();
+                                checkWeeklyLeaderboardMail();
+                            }
                         });
                     } catch (innerErr) {
                         document.getElementById('loading-screen').classList.add('hidden');
