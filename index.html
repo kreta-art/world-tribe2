@@ -411,7 +411,10 @@
         const MIN_MS = 60 * 1000;
         const GATHER_DURATION_MS = 3 * HOUR_MS;
         const BIRTH_INTERVAL_MS = 3 * HOUR_MS;
-        const DELIVER_ANIM_MS = 18 * 1000; // 운반/배 이동 시각 연출 시간(실제 화면에서 부드럽게 확인)
+        const DELIVER_ANIM_MS = 12 * 1000; // 운반/배 이동 시각 연출 시간(조금 더 경쾌하게 조정)
+        const WALK_ANIM_MS = 10 * 1000;    // 부족민 초기 이동 연출 시간
+        const HARVEST_TRIP_MS = 10 * 1000; // 자원 채집 시 수도 왕복 운반 시간(편도 약 5초)
+        const MARCH_ANIM_MS = 2200;        // 징집/제작/건조/복귀 도보 연출 시간
         const CHAT_TTL_MS = 3 * HOUR_MS;
 
         // 비용 & 밸런스 상수
@@ -960,31 +963,66 @@
                 const tmp = seaCandidates[i]; seaCandidates[i] = seaCandidates[j]; seaCandidates[j] = tmp;
             }
 
+            // 기존 270개(육지 180 + 바다 90) 위치는 그대로 유지하고 추가 배치해 총 340개(육지 240 + 바다 100)로 확장
             const landTypes = ['big_stone', 'logging', 'mine'];
             let placedLand = 0;
-            for (const t of landCandidates) {
-                if (placedLand >= 180) break;
-                if (occupiedBuffer.has(t.id)) continue;
+            let landCursor = 0;
+            const tryPlaceLandSite = (t) => {
+                if (occupiedBuffer.has(t.id)) return false;
                 const tooClose = t.neighbors.some(nb => occupiedBuffer.has(nb) || resourceByTile.has(nb));
-                if (tooClose) continue;
+                if (tooClose) return false;
                 const type = landTypes[placedLand % landTypes.length];
                 const meta = SITE_META[type];
                 resourceByTile.set(t.id, { tileId: t.id, type, name: meta.name, icon: meta.icon, res: meta.res, isSea: false, maxAmount: SITE_INIT_STOCK });
                 occupiedBuffer.add(t.id);
                 t.neighbors.forEach(nb => occupiedBuffer.add(nb));
                 placedLand++;
+                return true;
+            };
+            while (landCursor < landCandidates.length && placedLand < 180) {
+                tryPlaceLandSite(landCandidates[landCursor++]);
             }
 
             const seaTypes = ['pearl_bed', 'fishery'];
             let placedSea = 0;
-            for (const t of seaCandidates) {
-                if (placedSea >= 90) break;
-                if (resourceByTile.has(t.id)) continue;
-                if (t.neighbors.some(nb => resourceByTile.has(nb))) continue;
+            let seaCursor = 0;
+            const tryPlaceSeaSite = (t) => {
+                if (resourceByTile.has(t.id)) return false;
+                if (t.neighbors.some(nb => resourceByTile.has(nb))) return false;
                 const type = seaTypes[placedSea % seaTypes.length];
                 const meta = SITE_META[type];
                 resourceByTile.set(t.id, { tileId: t.id, type, name: meta.name, icon: meta.icon, res: meta.res, isSea: true, maxAmount: SITE_INIT_STOCK });
                 placedSea++;
+                return true;
+            };
+            while (seaCursor < seaCandidates.length && placedSea < 90) {
+                tryPlaceSeaSite(seaCandidates[seaCursor++]);
+            }
+
+            // 추가 배치: 육지 +60개(총 240개), 바다 +10개(총 100개)
+            while (landCursor < landCandidates.length && placedLand < 240) {
+                tryPlaceLandSite(landCandidates[landCursor++]);
+            }
+            while (seaCursor < seaCandidates.length && placedSea < 100) {
+                tryPlaceSeaSite(seaCandidates[seaCursor++]);
+            }
+
+            // 추가 배치: 기존 육지 240개·바다 100개 위치는 그대로 유지하고 육지 자원채집지 +80개(총 320개) 확장
+            const targetLandTotal = 320;
+            while (landCursor < landCandidates.length && placedLand < targetLandTotal) {
+                tryPlaceLandSite(landCandidates[landCursor++]);
+            }
+            // 넓은 간격으로 포화된 경우에도 인접 타일이 겹치지 않도록 1칸 이상 띄워 나머지 육지 채집지 배치
+            if (placedLand < targetLandTotal) {
+                for (let i = 0; i < landCandidates.length && placedLand < targetLandTotal; i++) {
+                    const t = landCandidates[i];
+                    if (resourceByTile.has(t.id)) continue;
+                    if (t.neighbors.some(nb => resourceByTile.has(nb))) continue;
+                    const type = landTypes[placedLand % landTypes.length];
+                    const meta = SITE_META[type];
+                    resourceByTile.set(t.id, { tileId: t.id, type, name: meta.name, icon: meta.icon, res: meta.res, isSea: false, maxAmount: SITE_INIT_STOCK });
+                    placedLand++;
+                }
             }
 
             return { tiles, landCount, buckets, resourceByTile };
@@ -998,12 +1036,16 @@
         let tileVertStart = null;
         let tileVertCount = null;
         let colorAttr = null;
-
+        let dirtyColorMin = Infinity;
+        let dirtyColorMax = -1;
+        const colorRgbCache = new Map();
+        const tileOwnerIndex = new Map();
+        let tileOwnerIndexReady = false;
+        let lastMarkersSignature = '';
         let resMarkerGroup, buildingGroup, unitGroup, shipGroup, transitGroup;
         const humanPool = [];
         const shipPool = [];
         const transitVisuals = [];
-        let lastMarkersSignature = '';
 
         // 카메라 구면 좌표 제어
         let camTheta = 2.25; // 한국/동아시아 부근 초기 시선
@@ -1040,6 +1082,8 @@
         const dirtyKingdomIds = new Set();
         let cloudSaveQueue = Promise.resolve();
         let pendingCloudSaveCount = 0;
+        let saveDebounceTimer = null;
+        let localKingdomsCache = null;
         let flushingDirty = false;
         let lastCloudWarnAt = 0;
         let chatsList = [];
@@ -1232,15 +1276,16 @@
             }
             const t = globeData.tiles[tileId];
             const rad = t.isLand ? 1.009 : 1.003;
-            const n = t.corners.length;
-            const pos = new Float32Array(n * 3);
+            const n = Math.min(7, t.corners.length);
+            const posAttr = mesh.geometry.attributes.position;
+            const arr = posAttr.array;
             for (let i = 0; i < n; i++) {
-                pos[i * 3] = t.corners[i][0] * rad;
-                pos[i * 3 + 1] = t.corners[i][1] * rad;
-                pos[i * 3 + 2] = t.corners[i][2] * rad;
+                arr[i * 3] = t.corners[i][0] * rad;
+                arr[i * 3 + 1] = t.corners[i][1] * rad;
+                arr[i * 3 + 2] = t.corners[i][2] * rad;
             }
-            mesh.geometry.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-            mesh.geometry.attributes.position.needsUpdate = true;
+            mesh.geometry.setDrawRange(0, n);
+            posAttr.needsUpdate = true;
             if (colorHex !== undefined) mesh.material.color.set(colorHex);
             mesh.visible = true;
         }
@@ -1375,13 +1420,19 @@
                 armL.position.set(-0.002, 0.0032, 0);
                 const armR = new THREE.Mesh(new THREE.BoxGeometry(0.0008, 0.0028, 0.0008), new THREE.MeshLambertMaterial({ color: 0xfed7aa }));
                 armR.position.set(0.002, 0.0032, 0);
-                g.add(torso, head, armL, armR);
-                g.userData = { torso, armL, armR };
+                const bundle = new THREE.Mesh(new THREE.BoxGeometry(0.0028, 0.0028, 0.0028), new THREE.MeshLambertMaterial({ color: 0x34d399 }));
+                bundle.position.set(0, 0.0082, 0);
+                bundle.visible = false;
+                g.add(torso, head, armL, armR, bundle);
+                g.userData = { torso, armL, armR, bundle };
                 unitGroup.add(g);
                 humanPool.push(g);
             }
             const u = humanPool[idx];
             u.userData.torso.material.color.set(colorHex);
+            u.userData.bundle.visible = false;
+            u.userData.armL.rotation.x = 0;
+            u.userData.armR.rotation.x = 0;
             u.visible = true;
             return u;
         }
@@ -1412,33 +1463,93 @@
             transitVisuals.push({
                 kind, fromTile, toTile,
                 start: performance.now(),
-                duration: durationMs || 4500,
+                duration: durationMs || MARCH_ANIM_MS,
                 colorA: colorA || '#f43f5e',
                 colorB: colorB || '#38bdf8'
             });
         }
 
+        function spawnHarvestTripVisual(villagerId, siteTile, capitalTile, returnTile, durationMs, resColorHex, delayMs = 0) {
+            transitVisuals.push({
+                kind: 'harvest_trip',
+                villagerId,
+                fromTile: siteTile,
+                toTile: capitalTile,
+                returnTile,
+                start: performance.now() + delayMs,
+                duration: durationMs || HARVEST_TRIP_MS,
+                colorA: '#34d399',
+                colorB: resColorHex || '#34d399'
+            });
+        }
+
+        function getCachedRgb(hex) {
+            const key = hex || '#22c55e';
+            let rgb = colorRgbCache.get(key);
+            if (!rgb) {
+                const c = new THREE.Color(key);
+                rgb = [c.r, c.g, c.b];
+                colorRgbCache.set(key, rgb);
+            }
+            return rgb;
+        }
+
+        function rebuildTileOwnerIndex() {
+            tileOwnerIndex.clear();
+            allKingdomsMap.forEach(k => {
+                if (!k) return;
+                const terrs = k.territories || [];
+                for (let i = 0; i < terrs.length; i++) {
+                    tileOwnerIndex.set(terrs[i], k);
+                }
+            });
+            tileOwnerIndexReady = true;
+        }
+
+        // 단일 타일 색상만 증분 수정하여 다음 렌더 프레임에 최소 범위만 GPU 업로드
+        function paintSingleTileColor(tileId, owner) {
+            if (!globeData || !colorAttr || !globeData.tiles[tileId]) return;
+            const t = globeData.tiles[tileId];
+            const arr = colorAttr.array;
+            let r = t.baseColor[0], g = t.baseColor[1], b = t.baseColor[2];
+            if (owner) {
+                const [cr, cg, cb] = getCachedRgb(owner.color);
+                const mix = owner.capitalTile === tileId ? 0.72 : 0.45;
+                r = r * (1 - mix) + cr * mix;
+                g = g * (1 - mix) + cg * mix;
+                b = b * (1 - mix) + cb * mix;
+            }
+            const start = tileVertStart[tileId] * 3;
+            const count = tileVertCount[tileId];
+            for (let j = 0; j < count; j++) {
+                const idx = start + j * 3;
+                const shade = (j % 3 === 0) ? 1.0 : 0.95;
+                arr[idx] = r * shade;
+                arr[idx + 1] = g * shade;
+                arr[idx + 2] = b * shade;
+            }
+            const end = start + count * 3;
+            if (start < dirtyColorMin) dirtyColorMin = start;
+            if (end > dirtyColorMax) dirtyColorMax = end;
+        }
+
         // 모든 영토 색상 + 건물/정박 수송선 동기화
         function refreshAllTerritoryColors() {
             if (!globeData || !colorAttr) return;
-            const ownerMap = new Map();
-            allKingdomsMap.forEach(k => {
-                if (!k) return;
-                (k.territories || []).forEach(tid => ownerMap.set(tid, k));
-            });
+            rebuildTileOwnerIndex();
 
             const arr = colorAttr.array;
             for (let i = 0; i < globeData.tiles.length; i++) {
                 const t = globeData.tiles[i];
-                const owner = ownerMap.get(i);
+                const owner = tileOwnerIndex.get(i);
                 let r = t.baseColor[0], g = t.baseColor[1], b = t.baseColor[2];
                 if (owner) {
-                    const c = new THREE.Color(owner.color || '#22c55e');
+                    const [cr, cg, cb] = getCachedRgb(owner.color);
                     const isCap = owner.capitalTile === i;
                     const mix = isCap ? 0.72 : 0.45;
-                    r = r * (1 - mix) + c.r * mix;
-                    g = g * (1 - mix) + c.g * mix;
-                    b = b * (1 - mix) + c.b * mix;
+                    r = r * (1 - mix) + cr * mix;
+                    g = g * (1 - mix) + cg * mix;
+                    b = b * (1 - mix) + cb * mix;
                 }
                 const start = tileVertStart[i] * 3;
                 const count = tileVertCount[i];
@@ -1450,6 +1561,10 @@
                     arr[idx + 2] = b * shade;
                 }
             }
+            dirtyColorMin = Infinity;
+            dirtyColorMax = -1;
+            colorAttr.updateRange.offset = 0;
+            colorAttr.updateRange.count = -1;
             colorAttr.needsUpdate = true;
 
             // 건물 메시 재동기화
@@ -1493,51 +1608,60 @@
         // 실시간 아날로그 이동 애니메이션 업데이트
         function updateLiveAnimations(perfNow) {
             const simNow = getSimNow();
+            for (let i = 0; i < humanPool.length; i++) humanPool[i].visible = false;
+            for (let i = 0; i < shipPool.length; i++) shipPool[i].visible = false;
             let hUsed = 0;
             let sUsed = 0;
 
-            for (let i = 0; i < humanPool.length; i++) humanPool[i].visible = false;
-            for (let i = 0; i < shipPool.length; i++) shipPool[i].visible = false;
-
-            if (myKingdom && myKingdom.capitalTile !== null) {
-                // 보호막 돔 위치
-                if (isShieldActive(myKingdom)) {
-                    placeObjOnTile(shieldDomeMesh, myKingdom.capitalTile, 1.004);
+            if (myKingdom && !isDevSession) {
+                // 영토보호권 3D 돔 표시
+                if (myKingdom.capitalTile !== null && isShieldActive(myKingdom)) {
+                    placeObjOnTile(shieldDomeMesh, myKingdom.capitalTile, 1.005);
                     shieldDomeMesh.visible = true;
                 } else {
                     shieldDomeMesh.visible = false;
                 }
 
-                // 1. 육지 채집지 부드러운 왕복 이동
+                // 1. 육지 채집지: 평소에는 채집지 주변에서 작업하고, 실제 자원이 채집된 시점에만 수도로 왕복 운반
+                const activeHarvestWorkerIds = new Set();
+                for (let i = 0; i < transitVisuals.length; i++) {
+                    const tv = transitVisuals[i];
+                    if (tv.kind === 'harvest_trip' && perfNow >= tv.start && (perfNow - tv.start) < tv.duration && tv.villagerId) {
+                        activeHarvestWorkerIds.add(tv.villagerId);
+                    }
+                }
                 for (const task of (myKingdom.tasks || [])) {
                     const cap = myKingdom.capitalTile;
                     const siteTid = task.siteTileId;
                     if (cap === null || siteTid === null) continue;
-                    const visCount = Math.min(4, (task.workers || []).length);
-                    const initialWalk = (simNow - (task.startAt || 0)) < DELIVER_ANIM_MS;
+                    const workers = task.workers || [];
+                    const visCount = Math.min(4, workers.length);
+                    const initialWalk = (simNow - (task.startAt || 0)) < WALK_ANIM_MS;
                     for (let i = 0; i < visCount; i++) {
-                        const w = task.workers[i];
+                        const w = workers[i];
+                        if (w && activeHarvestWorkerIds.has(w.villagerId)) continue;
                         const vil = w ? myKingdom.villagers.find(v => v.id === w.villagerId) : null;
                         const homeTentTile = vil ? (myKingdom.tents.find(t => t.id === vil.tentId)?.tileId ?? cap) : cap;
-                        const bob = Math.abs(Math.sin(perfNow * 0.014 + i * 1.3)) * 0.0014;
-                        let from, to, t, colorHex;
                         if (initialWalk) {
-                            from = homeTentTile; to = siteTid;
-                            t = Math.max(0, Math.min(1, (simNow - task.startAt) / DELIVER_ANIM_MS));
-                            colorHex = '#fde047';
+                            const bob = Math.abs(Math.sin(perfNow * 0.019 + i * 1.3)) * 0.0014;
+                            const t = Math.max(0, Math.min(1, (simNow - task.startAt) / WALK_ANIM_MS));
+                            const u = getHumanUnit(hUsed++, '#fde047');
+                            orientSurfacePos(u, homeTentTile, siteTid, t, 1.0065 + bob, 0.0022);
+                            const swing = Math.sin(perfNow * 0.023 + i) * 0.72;
+                            u.userData.armL.rotation.x = swing;
+                            u.userData.armR.rotation.x = -swing;
                         } else {
-                            const phase = ((perfNow * 0.00018 + i * 0.24) % 1);
-                            const goingOut = phase < 0.5;
-                            t = goingOut ? phase * 2 : (phase - 0.5) * 2;
-                            from = goingOut ? cap : siteTid;
-                            to = goingOut ? siteTid : cap;
-                            colorHex = goingOut ? '#fde047' : '#34d399';
+                            // 자원채집지 주변에서 채집 대기·작업 동작 수행
+                            const bob = Math.abs(Math.sin(perfNow * 0.012 + i * 1.7)) * 0.0009;
+                            const u = getHumanUnit(hUsed++, '#fde047');
+                            orientSurfacePos(u, siteTid, siteTid, 0.5, 1.0065 + bob, 0);
+                            const ang = (i / Math.max(1, visCount)) * Math.PI * 2 + 0.4;
+                            u.translateX(Math.cos(ang) * 0.0042);
+                            u.translateZ(Math.sin(ang) * 0.0042);
+                            const chop = Math.sin(perfNow * 0.016 + i * 1.1) * 0.85;
+                            u.userData.armR.rotation.x = chop;
+                            u.userData.armL.rotation.x = chop * 0.35;
                         }
-                        const u = getHumanUnit(hUsed++, colorHex);
-                        orientSurfacePos(u, from, to, t, 1.0065 + bob, 0.0022);
-                        const swing = Math.sin(perfNow * 0.017 + i) * 0.65;
-                        u.userData.armL.rotation.x = swing;
-                        u.userData.armR.rotation.x = -swing;
                     }
                 }
 
@@ -1551,8 +1675,12 @@
                         orientSurfacePos(u, forge.tileId, forge.tileId, 0.5, 1.007 + Math.abs(Math.sin(perfNow * 0.012)) * 0.001, 0);
                         u.userData.armR.rotation.x = Math.sin(perfNow * 0.02) * 1.1;
                     } else if (j.stage === 'delivering') {
-                        const t = Math.max(0, Math.min(1, (simNow - j.finishAt) / DELIVER_ANIM_MS));
-                        orientSurfacePos(u, forge.tileId, armory.tileId, t, 1.0068, 0.0028);
+                        const dur = Math.max(1000, (j.deliverEndAt || (j.finishAt + DELIVER_ANIM_MS)) - j.finishAt);
+                        const t = Math.max(0, Math.min(1, (simNow - j.finishAt) / dur));
+                        orientSurfacePos(u, forge.tileId, armory.tileId, t, 1.0068 + Math.abs(Math.sin(perfNow * 0.021)) * 0.0012, 0.0028);
+                        const swing = Math.sin(perfNow * 0.024) * 0.7;
+                        u.userData.armL.rotation.x = swing;
+                        u.userData.armR.rotation.x = -swing;
                     }
                 }
 
@@ -1566,7 +1694,8 @@
                         orientSurfacePos(u, yard.tileId, yard.tileId, 0.5, 1.007 + Math.abs(Math.sin(perfNow * 0.012)) * 0.001, 0);
                         u.userData.armR.rotation.x = Math.sin(perfNow * 0.02) * 1.0;
                     } else if (j.stage === 'delivering') {
-                        const t = Math.max(0, Math.min(1, (simNow - j.finishAt) / DELIVER_ANIM_MS));
+                        const dur = Math.max(1000, (j.deliverEndAt || (j.finishAt + DELIVER_ANIM_MS)) - j.finishAt);
+                        const t = Math.max(0, Math.min(1, (simNow - j.finishAt) / dur));
                         const boat = getShipUnit(sUsed++, j.shipType, '#38bdf8');
                         orientSurfacePos(boat, yard.tileId, harbor.tileId, t, 1.006, 0.003);
                     }
@@ -1597,9 +1726,12 @@
                         const firstTentTile = myKingdom.tents[0]?.tileId ?? myKingdom.capitalTile;
                         for (let i = 0; i < visN; i++) {
                             const u = getHumanUnit(hUsed++, '#22d3ee');
-                            const bob = Math.abs(Math.sin(perfNow * 0.017 + i)) * 0.0013;
+                            const bob = Math.abs(Math.sin(perfNow * 0.021 + i)) * 0.0014;
                             if (p < 0.65) orientSurfacePos(u, hTile, myKingdom.capitalTile, p / 0.65, 1.0066 + bob, 0.0025);
                             else orientSurfacePos(u, myKingdom.capitalTile, firstTentTile, (p - 0.65) / 0.35, 1.0066 + bob, 0.002);
+                            const swing = Math.sin(perfNow * 0.024 + i) * 0.7;
+                            u.userData.armL.rotation.x = swing;
+                            u.userData.armR.rotation.x = -swing;
                         }
                     }
                 }
@@ -1607,12 +1739,31 @@
                 shieldDomeMesh.visible = false;
             }
 
-            // 5. 일시적 징집/전투 충돌 모션
+            // 5. 일시적 채집 운반/징집/전투 충돌 모션
             for (let i = transitVisuals.length - 1; i >= 0; i--) {
                 const tv = transitVisuals[i];
                 const p = (perfNow - tv.start) / tv.duration;
                 if (p >= 1) { transitVisuals.splice(i, 1); continue; }
-                if (tv.kind === 'battle') {
+                if (tv.kind === 'harvest_trip') {
+                    if (p < 0) continue; // 순차 출발 대기
+                    const u = getHumanUnit(hUsed++, p < 0.5 ? '#34d399' : '#fde047');
+                    const bob = Math.abs(Math.sin(perfNow * 0.021)) * 0.0014;
+                    if (p < 0.5) {
+                        // 자원 채집 완료 -> 꾸러미를 들고 수도로 이동
+                        orientSurfacePos(u, tv.fromTile, tv.toTile, p * 2, 1.0068 + bob, 0.0026);
+                        u.userData.bundle.visible = true;
+                        u.userData.bundle.material.color.set(tv.colorB || '#34d399');
+                        u.userData.armL.rotation.x = -1.1;
+                        u.userData.armR.rotation.x = -1.1;
+                    } else {
+                        // 수도 저장 완료 -> 채집지(종료 시 천막)로 복귀
+                        const retTile = (tv.returnTile !== undefined && tv.returnTile !== null) ? tv.returnTile : tv.fromTile;
+                        orientSurfacePos(u, tv.toTile, retTile, (p - 0.5) * 2, 1.0066 + bob, 0.0024);
+                        const swing = Math.sin(perfNow * 0.024) * 0.72;
+                        u.userData.armL.rotation.x = swing;
+                        u.userData.armR.rotation.x = -swing;
+                    }
+                } else if (tv.kind === 'battle') {
                     const uA = getHumanUnit(hUsed++, tv.colorA);
                     const uB = getHumanUnit(hUsed++, tv.colorB);
                     if (p < 0.45) {
@@ -1629,9 +1780,10 @@
                     }
                 } else {
                     const u = getHumanUnit(hUsed++, tv.colorA);
-                    orientSurfacePos(u, tv.fromTile, tv.toTile, p, 1.0072 + Math.abs(Math.sin(perfNow * 0.018)) * 0.0014, 0.003);
-                    u.userData.armL.rotation.x = Math.sin(perfNow * 0.02) * 0.7;
-                    u.userData.armR.rotation.x = -Math.sin(perfNow * 0.02) * 0.7;
+                    orientSurfacePos(u, tv.fromTile, tv.toTile, p, 1.0072 + Math.abs(Math.sin(perfNow * 0.021)) * 0.0014, 0.003);
+                    const swing = Math.sin(perfNow * 0.024) * 0.72;
+                    u.userData.armL.rotation.x = swing;
+                    u.userData.armR.rotation.x = -swing;
                 }
             }
         }
@@ -1814,6 +1966,13 @@
 
             updateLiveAnimations(perfNow || performance.now());
             updateCapitalOverlay();
+            if (dirtyColorMax > dirtyColorMin && colorAttr) {
+                colorAttr.updateRange.offset = dirtyColorMin;
+                colorAttr.updateRange.count = dirtyColorMax - dirtyColorMin;
+                colorAttr.needsUpdate = true;
+                dirtyColorMin = Infinity;
+                dirtyColorMax = -1;
+            }
             renderer.render(scene, camera);
         }
 
@@ -1899,7 +2058,7 @@
             if (!canUseCloud()) return;
             try {
                 const snap = await fb.getDocs(fb.collection(fb.db, 'artifacts', fb.appId, 'public', 'data', 'kingdoms'));
-                const ks = readLocalJson(LS_KINGDOMS_KEY, {});
+                const ks = ensureLocalKingdomsCache();
                 let localChanged = false;
                 snap.forEach(d => {
                     const data = d.data();
@@ -1918,7 +2077,7 @@
                     localChanged = true;
                 });
                 if (localChanged) {
-                    writeLocalJson(LS_KINGDOMS_KEY, ks);
+                    commitLocalKingdomsCache();
                     persistDirtyIds();
                     refreshAllTerritoryColors();
                 }
@@ -1963,7 +2122,7 @@
             const col = (name) => fb.collection(fb.db, 'artifacts', fb.appId, 'public', 'data', name);
             try {
                 fb.onSnapshot(col('kingdoms'), (snap) => {
-                    const ks = readLocalJson(LS_KINGDOMS_KEY, {});
+                    const ks = ensureLocalKingdomsCache();
                     let localChanged = false;
                     let dirtyChanged = false;
                     snap.docChanges().forEach(change => {
@@ -2016,7 +2175,7 @@
                             }
                         }
                     });
-                    if (localChanged) writeLocalJson(LS_KINGDOMS_KEY, ks);
+                    if (localChanged) commitLocalKingdomsCache();
                     if (dirtyChanged) persistDirtyIds();
                     if (localChanged || dirtyChanged) {
                         refreshAllTerritoryColors();
@@ -2054,17 +2213,33 @@
                     snap.forEach(d => arr.push(d.data()));
                     mailsList = arr.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
                     writeLocalJson(LS_MAILS_KEY, mailsList);
-                    updateHUD();
-                    if (!document.getElementById('mail-modal').classList.contains('hidden')) renderMailboxModal();
+                    if (currentAccount && !isDevSession) {
+                        updateHUD();
+                        if (!document.getElementById('mail-modal').classList.contains('hidden')) {
+                            renderMailboxModal();
+                        }
+                    }
                 }, () => {});
-            } catch (e) {
-                console.warn('Snapshot listener notice:', e);
+            } catch (err) {
+                console.warn('Cloud listeners warn:', err);
             }
+        }
+
+        function ensureLocalKingdomsCache() {
+            if (!localKingdomsCache) {
+                localKingdomsCache = readLocalJson(LS_KINGDOMS_KEY, {});
+            }
+            return localKingdomsCache;
+        }
+        function commitLocalKingdomsCache() {
+            writeLocalJson(LS_KINGDOMS_KEY, ensureLocalKingdomsCache());
         }
 
         function loadLocalDataIntoMemory() {
             const ks = readLocalJson(LS_KINGDOMS_KEY, {});
+            localKingdomsCache = ks;
             Object.values(ks).forEach(k => { if (k && k.accountId) allKingdomsMap.set(k.accountId, normalizeKingdom(k)); });
+            rebuildTileOwnerIndex();
             const ss = readLocalJson(LS_SITES_KEY, {});
             Object.entries(ss).forEach(([k, v]) => siteStatesMap.set(k, v));
             const dirtyArr = readLocalJson(LS_DIRTY_KEY, []);
@@ -2122,7 +2297,7 @@
         }
 
         function writeKingdomsLocalSync(kingdomList) {
-            const ks = readLocalJson(LS_KINGDOMS_KEY, {});
+            const ks = ensureLocalKingdomsCache();
             const snapshots = [];
             for (const raw of kingdomList) {
                 if (!raw || !raw.accountId) continue;
@@ -2136,13 +2311,36 @@
                 ks[snap.accountId] = snap;
                 snapshots.push(snap);
             }
-            writeLocalJson(LS_KINGDOMS_KEY, ks);
+            commitLocalKingdomsCache();
             return snapshots;
+        }
+
+        function clearPendingSaveTimer() {
+            if (saveDebounceTimer) {
+                clearTimeout(saveDebounceTimer);
+                saveDebounceTimer = null;
+            }
+        }
+
+        // 연속 영토 매수 시 UI 렉을 막기 위한 비동기 묶음 저장 (최대 300ms 내 자동 저장)
+        function scheduleKingdomSave(delayMs = 300) {
+            if (!myKingdom || !currentAccount) return;
+            myKingdom.updatedAt = nextTimestamp(myKingdom.updatedAt);
+            allKingdomsMap.set(myKingdom.accountId, myKingdom);
+            dirtyKingdomIds.add(myKingdom.accountId);
+            if (saveDebounceTimer) return;
+            saveDebounceTimer = setTimeout(() => {
+                saveDebounceTimer = null;
+                saveKingdomNow();
+            }, delayMs);
         }
 
         function saveKingdomsBatch(kingdomList) {
             const valid = (kingdomList || []).filter(k => k && k.accountId);
             if (!valid.length) return Promise.resolve(true);
+            if (currentAccount && valid.some(k => k.accountId === currentAccount.accountId)) {
+                clearPendingSaveTimer();
+            }
 
             // 1) 로컬스토리지 및 메모리에 즉시 동기 저장 (새로고침 유실 방지)
             const snapshots = writeKingdomsLocalSync(valid);
@@ -2202,24 +2400,27 @@
 
         function flushLocalOnExit() {
             if (!myKingdom || !currentAccount || isDevSession) return;
+            clearPendingSaveTimer();
             try {
-                const ks = readLocalJson(LS_KINGDOMS_KEY, {});
+                const ks = ensureLocalKingdomsCache();
                 const existing = ks[currentAccount.accountId];
                 if (!existing || Number(myKingdom.updatedAt || 0) >= Number(existing.updatedAt || 0)) {
                     normalizeKingdom(myKingdom);
                     const snap = sanitizeForStore(myKingdom);
                     ks[currentAccount.accountId] = snap;
                     allKingdomsMap.set(snap.accountId, snap);
-                    writeLocalJson(LS_KINGDOMS_KEY, ks);
+                    commitLocalKingdomsCache();
+                    dirtyKingdomIds.add(snap.accountId);
+                    persistDirtyIds();
                 }
             } catch (_) {}
         }
 
         async function flushDirtyKingdomsToCloud() {
-            if (flushingDirty || !canUseCloud() || dirtyKingdomIds.size === 0 || pendingCloudSaveCount > 0) return;
+            if (flushingDirty || !canUseCloud() || dirtyKingdomIds.size === 0 || pendingCloudSaveCount > 0 || saveDebounceTimer) return;
             flushingDirty = true;
             try {
-                const ks = readLocalJson(LS_KINGDOMS_KEY, {});
+                const ks = ensureLocalKingdomsCache();
                 const ids = Array.from(dirtyKingdomIds);
                 const toPush = [];
                 let adoptedCloud = false;
@@ -2250,7 +2451,7 @@
                 }
 
                 if (adoptedCloud) {
-                    writeLocalJson(LS_KINGDOMS_KEY, ks);
+                    commitLocalKingdomsCache();
                     refreshAllTerritoryColors();
                     if (currentAccount && !isDevSession) updateHUD();
                 }
@@ -2403,9 +2604,9 @@
             accounts[normId] = account;
             writeLocalJson(LS_ACCOUNTS_KEY, accounts);
             const cleanKingdom = normalizeKingdom(sanitizeForStore(kingdom));
-            const ks = readLocalJson(LS_KINGDOMS_KEY, {});
+            const ks = ensureLocalKingdomsCache();
             ks[normId] = cleanKingdom;
-            writeLocalJson(LS_KINGDOMS_KEY, ks);
+            commitLocalKingdomsCache();
             allKingdomsMap.set(normId, cleanKingdom);
 
             // 회원가입 축하 우편 300골드 발송
@@ -2448,7 +2649,7 @@
             localAccs[normId] = account;
             writeLocalJson(LS_ACCOUNTS_KEY, localAccs);
 
-            const localKs = readLocalJson(LS_KINGDOMS_KEY, {});
+            const localKs = ensureLocalKingdomsCache();
             const localKingdom = localKs[normId] ? normalizeKingdom(localKs[normId]) : null;
             let cloudKingdom = null;
 
@@ -2490,7 +2691,7 @@
             // 로컬 캐시 & 맵 동기화
             const cleanKingdom = normalizeKingdom(sanitizeForStore(kingdom));
             localKs[normId] = cleanKingdom;
-            writeLocalJson(LS_KINGDOMS_KEY, localKs);
+            commitLocalKingdomsCache();
             allKingdomsMap.set(normId, cleanKingdom);
 
             if (needCloudPush && canUseCloud()) {
@@ -2619,6 +2820,7 @@
          * 8. 영토 / 자원 / 건물 / 군사 판정 도우미
          * ========================================================= */
         function getTileOwner(tileId) {
+            if (tileOwnerIndexReady) return tileOwnerIndex.get(tileId) || null;
             let found = null;
             allKingdomsMap.forEach(k => {
                 if (k && (k.territories || []).includes(tileId)) found = k;
@@ -2631,7 +2833,12 @@
         }
         function isAdjacentToMyTerritory(tileId) {
             if (!myKingdom) return false;
-            return globeData.tiles[tileId].neighbors.some(nb => myKingdom.territories.includes(nb));
+            const nbs = globeData.tiles[tileId].neighbors;
+            for (let i = 0; i < nbs.length; i++) {
+                const owner = getTileOwner(nbs[i]);
+                if (owner && owner.accountId === myKingdom.accountId) return true;
+            }
+            return false;
         }
         function isEnemyEdgeTile(enemyK, tileId) {
             if (!enemyK || !enemyK.territories.includes(tileId)) return false;
@@ -2823,24 +3030,48 @@
                 const site = globeData.resourceByTile.get(task.siteTileId);
                 if (!site) { myKingdom.tasks.splice(ti, 1); continue; }
                 let gainedThisTick = 0;
+                const deliveredWorkers = [];
+                const deliveredIds = new Set();
                 const endCap = Math.min(now, task.endAt);
                 for (const w of (task.workers || [])) {
                     const cycleMs = w.tier === 'adult' ? 5 * MIN_MS : 10 * MIN_MS;
                     const amt = w.tier === 'adult' ? 2 : 1;
+                    let workerGot = 0;
                     while (w.nextDeliverAt <= endCap) {
                         const got = consumeSiteResource(task.siteTileId, amt);
                         if (got <= 0) break;
                         myKingdom.resources[site.res] = (myKingdom.resources[site.res] || 0) + got;
                         gainedThisTick += got;
+                        workerGot += got;
                         w.nextDeliverAt += cycleMs;
                         changed = true;
                     }
-                }
-                if (gainedThisTick > 0 && allowToast) {
-                    showToast(`${site.icon} ${site.name} 운반 완료: ${RES_META[site.res].name} +${gainedThisTick}`, 'emerald');
+                    if (workerGot > 0 && !deliveredIds.has(w.villagerId)) {
+                        deliveredIds.add(w.villagerId);
+                        deliveredWorkers.push(w);
+                    }
                 }
                 const sInfo = getSiteResourceInfo(task.siteTileId);
-                if (now >= task.endAt || !task.workers.length || (sInfo && sInfo.remaining <= 0)) {
+                const taskEnding = now >= task.endAt || !task.workers.length || (sInfo && sInfo.remaining <= 0);
+                if (gainedThisTick > 0 && allowToast) {
+                    showToast(`${site.icon} ${site.name} 운반 완료: ${RES_META[site.res].name} +${gainedThisTick}`, 'emerald');
+                    if (myKingdom.capitalTile !== null) {
+                        const resColor = SITE_META[site.type]?.color || '#34d399';
+                        deliveredWorkers.slice(0, 4).forEach((w, idx) => {
+                            const vil = myKingdom.villagers.find(v => v.id === w.villagerId);
+                            const homeTentTile = vil ? (myKingdom.tents.find(t => t.id === vil.tentId)?.tileId ?? myKingdom.capitalTile) : myKingdom.capitalTile;
+                            spawnHarvestTripVisual(w.villagerId, task.siteTileId, myKingdom.capitalTile, taskEnding ? homeTentTile : task.siteTileId, HARVEST_TRIP_MS, resColor, idx * 450);
+                        });
+                    }
+                }
+                if (taskEnding) {
+                    if (allowToast && gainedThisTick <= 0 && myKingdom.capitalTile !== null) {
+                        (task.workers || []).slice(0, 4).forEach(w => {
+                            const vil = myKingdom.villagers.find(v => v.id === w.villagerId);
+                            const homeTentTile = vil ? (myKingdom.tents.find(t => t.id === vil.tentId)?.tileId ?? myKingdom.capitalTile) : myKingdom.capitalTile;
+                            spawnTransitVisual('march', task.siteTileId, homeTentTile, MARCH_ANIM_MS, '#fde047');
+                        });
+                    }
                     for (const w of (task.workers || [])) {
                         const v = myKingdom.villagers.find(x => x.id === w.villagerId);
                         if (v && v.taskId === task.id) { v.taskId = null; v.taskKind = null; }
@@ -2870,7 +3101,7 @@
                         for (const vid of (j.workerIds || [])) {
                             const v = myKingdom.villagers.find(x => x.id === vid);
                             const tTile = v ? (myKingdom.tents.find(t => t.id === v.tentId)?.tileId ?? myKingdom.capitalTile) : myKingdom.capitalTile;
-                            if (tTile !== null) spawnTransitVisual('march', armoryBld.tileId, tTile, 3200, '#34d399');
+                            if (tTile !== null) spawnTransitVisual('march', armoryBld.tileId, tTile, MARCH_ANIM_MS, '#34d399');
                         }
                     }
                     const wm = WEAPON_META[j.weaponKey];
@@ -2913,7 +3144,7 @@
                         for (const vid of (j.workerIds || [])) {
                             const v = myKingdom.villagers.find(x => x.id === vid);
                             const tTile = v ? (myKingdom.tents.find(t => t.id === v.tentId)?.tileId ?? myKingdom.capitalTile) : myKingdom.capitalTile;
-                            if (tTile !== null) spawnTransitVisual('march', harbor.tileId, tTile, 3200, '#38bdf8');
+                            if (tTile !== null) spawnTransitVisual('march', harbor.tileId, tTile, MARCH_ANIM_MS, '#38bdf8');
                         }
                     }
                     if (allowToast) showToast(`${SHIP_META[j.shipType].icon} ${newShip.name} 건조 및 항구 배치 완료!`, 'emerald');
@@ -3021,27 +3252,30 @@
             if ((myKingdom.resources.gold || 0) < EMPTY_TILE_COST) { showToast(`골드가 부족합니다. (필요 ${EMPTY_TILE_COST})`, 'rose'); playSound('error'); return; }
             myKingdom.resources.gold -= EMPTY_TILE_COST;
             myKingdom.territories.push(tileId);
+            tileOwnerIndex.set(tileId, myKingdom);
+            paintSingleTileColor(tileId, myKingdom);
             playSound('gain');
             showToast(`🪙 빈 영토 #${tileId} 매입 완료! (-${EMPTY_TILE_COST}골드)`, 'emerald');
-            refreshAllTerritoryColors();
             updateHUD();
             renderInspector(tileId);
-            await saveKingdomNow();
+            scheduleKingdomSave(300);
         }
 
         async function buyResourceSiteTile(tileId) {
             const site = globeData.resourceByTile.get(tileId);
             if (!site || site.isSea) return;
+            if (getTileOwner(tileId)) { showToast('이미 소유자가 있는 채집지입니다.', 'amber'); return; }
             if (!isAdjacentToMyTerritory(tileId)) { showToast('내 영토와 이웃한 자원채집지만 매입할 수 있습니다.', 'rose'); return; }
             if ((myKingdom.resources.gold || 0) < SITE_TILE_COST) { showToast(`골드가 부족합니다. (필요 ${SITE_TILE_COST})`, 'rose'); playSound('error'); return; }
             myKingdom.resources.gold -= SITE_TILE_COST;
             myKingdom.territories.push(tileId);
+            tileOwnerIndex.set(tileId, myKingdom);
+            paintSingleTileColor(tileId, myKingdom);
             playSound('gain');
             showToast(`🪙 ${site.icon} ${site.name} 영토 매입 완료! 이제 채집할 수 있습니다.`, 'emerald');
-            refreshAllTerritoryColors();
             updateHUD();
             renderInspector(tileId);
-            await saveKingdomNow();
+            scheduleKingdomSave(300);
         }
 
         async function buildStructure(type, tileId) {
@@ -3146,7 +3380,7 @@
             if (!cand) { showToast(`징집할 대기 중인 ${getTierLabel(tier)} 부족민이 없습니다.`, 'amber'); return; }
 
             const homeTent = myKingdom.tents.find(t => t.id === cand.tentId);
-            if (homeTent) spawnTransitVisual('march', homeTent.tileId, barracks.tileId, 3200, myKingdom.color);
+            if (homeTent) spawnTransitVisual('march', homeTent.tileId, barracks.tileId, MARCH_ANIM_MS, myKingdom.color);
 
             // 영구 징집 (천막 복귀 불가)
             myKingdom.villagers = myKingdom.villagers.filter(v => v.id !== cand.id);
@@ -3229,7 +3463,7 @@
             workers.forEach(v => {
                 v.taskId = jid; v.taskKind = 'craft';
                 const tTile = myKingdom.tents.find(t => t.id === v.tentId)?.tileId ?? myKingdom.capitalTile;
-                spawnTransitVisual('march', tTile, forge.tileId, 3200, '#fb923c');
+                spawnTransitVisual('march', tTile, forge.tileId, MARCH_ANIM_MS, '#fb923c');
             });
             const now = getSimNow();
             myKingdom.craftJobs.push({
@@ -3260,7 +3494,7 @@
             workers.forEach(v => {
                 v.taskId = jid; v.taskKind = 'ship';
                 const tTile = myKingdom.tents.find(t => t.id === v.tentId)?.tileId ?? myKingdom.capitalTile;
-                spawnTransitVisual('march', tTile, yard.tileId, 3200, '#38bdf8');
+                spawnTransitVisual('march', tTile, yard.tileId, MARCH_ANIM_MS, '#38bdf8');
             });
             const now = getSimNow();
             myKingdom.shipJobs.push({
@@ -3749,7 +3983,7 @@
             }
             canRecall.forEach(s => {
                 const b = myKingdom.buildings.find(x => x.id === s.barracksId);
-                if (b) spawnTransitVisual('march', tileId, b.tileId, 3200, myKingdom.color);
+                if (b) spawnTransitVisual('march', tileId, b.tileId, MARCH_ANIM_MS, myKingdom.color);
                 s.location = 'barracks';
                 s.deployedTileId = null;
                 s.shipId = null;
@@ -4742,7 +4976,7 @@
                     const ok = await askConfirm('플레이어 삭제', `정말 [${id}] 플레이어와 영토 데이터를 완전히 삭제할까요?`);
                     if (!ok) return;
                     const accs = readLocalJson(LS_ACCOUNTS_KEY, {}); delete accs[id]; writeLocalJson(LS_ACCOUNTS_KEY, accs);
-                    const ks = readLocalJson(LS_KINGDOMS_KEY, {}); delete ks[id]; writeLocalJson(LS_KINGDOMS_KEY, ks);
+                    const ks = ensureLocalKingdomsCache(); delete ks[id]; commitLocalKingdomsCache();
                     dirtyKingdomIds.delete(id);
                     persistDirtyIds();
                     allKingdomsMap.delete(id);
